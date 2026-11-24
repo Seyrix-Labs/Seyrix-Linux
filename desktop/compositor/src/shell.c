@@ -13,6 +13,8 @@
 
 #include <wlr/util/log.h>
 
+#include "socket-send.h"
+
 struct seyrix_shell {
 	pid_t process;
 	int status_socket;
@@ -85,7 +87,7 @@ static bool send_workspace(struct seyrix_server *server) {
 	if (sent == (ssize_t)sizeof(message)) {
 		return true;
 	}
-	if (sent < 0 && seyrix_shell_send_would_block(sent, errno)) {
+	if (sent < 0 && seyrix_socket_send_would_block(sent, errno)) {
 		return true;
 	}
 	close_status_channel(server);

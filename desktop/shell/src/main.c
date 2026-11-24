@@ -16,6 +16,7 @@
 #include <linux/input-event-codes.h>
 #include <wayland-client.h>
 
+#include "socket-send.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 enum { PANEL_HEIGHT = 30, BUTTON_SIZE = 26, BUTTON_GAP = 7, PANEL_LEFT = 12 };
@@ -201,8 +202,8 @@ static void send_workspace_selection(struct shell_state *state, uint8_t index) {
 	uint8_t message[2] = {SEYRIX_SHELL_SELECT_WORKSPACE, index};
 	ssize_t sent = send(state->status_fd, message, sizeof(message),
 		MSG_DONTWAIT | MSG_NOSIGNAL);
-	if (sent != (ssize_t)sizeof(message) && errno != EAGAIN &&
-			errno != EWOULDBLOCK) {
+	if (sent != (ssize_t)sizeof(message) &&
+			!(sent < 0 && seyrix_socket_send_would_block(sent, errno))) {
 		close(state->status_fd);
 		state->status_fd = -1;
 	}

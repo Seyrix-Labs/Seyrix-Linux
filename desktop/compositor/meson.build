@@ -54,6 +54,7 @@ executable(
     'src/wm-config.c',
     'src/window-management.c',
   ) + [layer_shell_protocol, output_management_protocol],
+  include_directories: '../common',
   c_args: ['-DWLR_USE_UNSTABLE', '-D_POSIX_C_SOURCE=200809L'],
   dependencies: [wlroots, wayland_server, xkbcommon],
   install: true,
@@ -107,7 +108,7 @@ test('compositor window scene references', window_scene_refs_test)
 shell_send_policy_test = executable(
   'compositor-shell-send-policy-test',
   '../../tests/compositor-shell-send-policy-test.c',
-  include_directories: 'src',
+  include_directories: ['src', '../common'],
   c_args: ['-DWLR_USE_UNSTABLE'],
   dependencies: [wlroots, wayland_server, xkbcommon],
 )

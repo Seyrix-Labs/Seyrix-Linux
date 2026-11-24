@@ -47,6 +47,7 @@ xdg_shell_code = custom_target(
 executable(
   'seyrix-shell',
   files('src/main.c') + [layer_shell_header, layer_shell_code, xdg_shell_code],
+  include_directories: '../common',
   c_args: ['-D_POSIX_C_SOURCE=200809L'],
   dependencies: [wayland_client],
   install: true,
