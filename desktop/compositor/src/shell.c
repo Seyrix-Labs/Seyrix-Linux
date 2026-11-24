@@ -85,7 +85,7 @@ static bool send_workspace(struct seyrix_server *server) {
 	if (sent == (ssize_t)sizeof(message)) {
 		return true;
 	}
-	if (errno == EAGAIN || errno == EWOULDBLOCK) {
+	if (sent < 0 && seyrix_shell_send_would_block(sent, errno)) {
 		return true;
 	}
 	close_status_channel(server);
