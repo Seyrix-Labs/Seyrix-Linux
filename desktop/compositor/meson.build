@@ -105,3 +105,16 @@ shell_ipc_test = executable(
   c_args: ['-D_POSIX_C_SOURCE=200809L'],
 )
 test('compositor shell IPC', shell_ipc_test)
+
+transient_workspace_test = executable(
+  'compositor-transient-workspace-test',
+  files(
+    '../../tests/compositor-transient-workspace-test.c',
+    'src/workspace.c',
+  ),
+  include_directories: 'src',
+  c_args: ['-DWLR_USE_UNSTABLE', '-ffunction-sections'],
+  link_args: ['-Wl,--gc-sections'],
+  dependencies: [wlroots, wayland_server, xkbcommon],
+)
+test('compositor transient workspace', transient_workspace_test)
