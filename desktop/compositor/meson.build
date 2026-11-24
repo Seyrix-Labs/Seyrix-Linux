@@ -77,3 +77,16 @@ window_management_test = executable(
   c_args: ['-D_POSIX_C_SOURCE=200809L'],
 )
 test('compositor window management', window_management_test)
+
+transient_workspace_test = executable(
+  'compositor-transient-workspace-test',
+  files(
+    '../../tests/compositor-transient-workspace-test.c',
+    'src/workspace.c',
+  ),
+  include_directories: 'src',
+  c_args: ['-DWLR_USE_UNSTABLE', '-ffunction-sections'],
+  link_args: ['-Wl,--gc-sections'],
+  dependencies: [wlroots, wayland_server, xkbcommon],
+)
+test('compositor transient workspace', transient_workspace_test)
