@@ -1,6 +1,6 @@
 # Comprehensive Audit Ledger
 
-**Status:** INCOMPLETE — Pass 2 recovered the build and offline test toolchain in an isolated prefix, expanded source review, and fixed three additional confirmed defects. Full graphical/runtime verification, snapshot-preflight reconciliation, and release-policy work remain outstanding.
+**Status:** INCOMPLETE — Pass 2 recovered the build and offline test toolchain in an isolated prefix, expanded source review, and fixed four additional confirmed defects. Full graphical/runtime verification, snapshot-preflight reconciliation, and release-policy work remain outstanding.
 
 ## Baseline and isolation
 
@@ -26,10 +26,10 @@ Host: Linux x86_64, user `quake` (UID 1000), 2026-11-24. At the start of Pass 2,
 | Headless wait injection regression | NOT RUN | PASS |
 | QEMU lock regression | NOT RUN | PASS; rejects `3601` and huge timeout values at shell/Python entry points, accepts normalized `0008`, and validates lock owner |
 | Snapshot consistency fixture | NOT RUN | PASS for matching helper/lock source; altered-helper negative control rejected |
-| GCC Meson build and compositor tests | BLOCKED / NOT RUN | PASS; all compositor sources built, 5/5 unit tests passed |
-| Clang Meson build and compositor tests | BLOCKED / NOT RUN | PASS; all compositor sources built, 5/5 unit tests passed |
-| ASan+UBSan+LSan compositor unit suite | NOT RUN | PASS; 5/5 unit tests with leak detection; no compositor runtime |
-| TSan compositor unit suite | NOT RUN | PASS; 5/5 unit tests; no multithreaded compositor runtime |
+| GCC Meson build and compositor tests | BLOCKED / NOT RUN | PASS; all compositor sources built, 6/6 unit tests passed |
+| Clang Meson build and compositor tests | BLOCKED / NOT RUN | PASS; all compositor sources built, 6/6 unit tests passed |
+| ASan+UBSan+LSan compositor unit suite | NOT RUN | PASS; 6/6 unit tests with leak detection; no compositor runtime |
+| TSan compositor unit suite | NOT RUN | PASS; 6/6 unit tests; no multithreaded compositor runtime |
 | Settings supervisor cross-branch Meson build/tests | NOT RUN | PASS; source exported from `origin/codex/phase2d3b5-system-settings` (`c3b1eeb`), 3/3 tests |
 | ISO build | BLOCKED / NOT RUN (`mkarchiso` absent; host is non-root) | NOT RUN; ISO generation was not authorized in the protected acceptance scope |
 | QEMU / Expect acceptance | NOT RUN (tools absent) | NOT RUN; QEMU version check only, protected launcher/runtime campaign not invoked |
@@ -52,6 +52,7 @@ An exploratory direct compile without `-D_POSIX_C_SOURCE=200809L` reported `mkdt
 | AUD-COR-002 | P2 | Compositor transient workspace assignment | `handle_new_toplevel` assigns a new child to the active workspace before the client sends the separate `xdg_toplevel.set_parent` request. The compositor had no `set_parent` listener, so a child created before parenting remained detached from its parent's workspace. A new regression constructs the request order and failed before the fix. | Added a `set_parent` listener and workspace rehome logic in `desktop/compositor/src/workspace.c`; the test now passes. Red/green test evidence recorded. Commits `278221d` (test), `e3c0f6a` (fix). Parent movement after an already-established relationship remains an open contract question, not a counted defect. |
 | AUD-COR-003 | P2 | Compositor scene/resource lifetime | If `seyrix_window_state_attach()` allocation failed, `handle_new_toplevel` destroyed the scene and freed its window while `xdg_toplevel->base->data` still referenced the freed surface tree and `scene_tree->node.data` still referenced the freed window. | Added `seyrix_window_clear_scene_refs()` and use it before scene destruction on this path and normal teardown. A focused regression checks clearing only references owned by the window. Commit `058433b`. Deterministic allocator failure injection remains NOT RUN. |
 | AUD-COR-004 | P2 | Panel status/workspace-selection send handling | Both compositor `send_workspace()` and desktop-shell `send_workspace_selection()` checked `errno` after any non-full send, including a positive short send, so stale `EAGAIN` could incorrectly classify an incomplete send as retryable success. Clang static analysis reported the unchecked `errno` read. | Both endpoints now use `desktop/common/socket-send.h`; would-block classification requires a negative send result. The shared policy test covers short-send plus stale error values. Clang analysis of both client paths is clean. Commits `b351daf` (test), `3b399de` (compositor fix), `7056ec3` (shared policy and desktop-shell fix). |
+| AUD-COR-005 | P2 | Compositor partial-initialization cleanup | `seyrix_server_finish()` unconditionally called `seyrix_popup_finish()`, but `server->popups` is initialized only by `seyrix_popup_init()`. A new cleanup regression reproduced a SIGSEGV when finish ran on a zero-initialized server after partial/failed initialization. | `seyrix_popup_finish()` now guards a null server and uninitialized list pointers. The regression is `tests/compositor-popup-cleanup-test.c`; it reproduced the crash before the fix. Commits `45c3b8a` (regression), `590efd8` (fix). Native GCC, Clang, ASan+UBSan+LSan, and TSan compositor suites each passed 6/6 after the fix; runtime integration remains NOT RUN. |
 
 ### Known security posture / not changed
 
@@ -65,7 +66,7 @@ The Settings supervisor is not in the selected baseline commit. The retained PID
 
 | Subsystem | Review status | Verification status | Notes |
 | --- | --- | --- | --- |
-| Compositor startup/shutdown, windows, input, outputs, workspaces, layout/config | Reviewed; three additional lifecycle/workspace/send findings fixed | Partially verified | GCC/Clang full compositor builds; native, ASan+UBSan+LSan, and TSan unit suites 5/5. No compositor runtime, fuzzing, or allocation-failure injection. |
+| Compositor startup/shutdown, windows, input, outputs, workspaces, layout/config | Reviewed; four additional lifecycle/workspace/send findings fixed | Partially verified | GCC/Clang full compositor builds; native, ASan+UBSan+LSan, and TSan unit suites 6/6. No compositor runtime, fuzzing, or allocation-failure injection. |
 | Desktop shell and protocol probe | Reviewed | Partially verified | Full native Meson builds PASS; panel send policy regression PASS; graphical runtime NOT RUN. |
 | Settings supervisor | Cross-branch review and offline tests | Partial | Supervisor suite PASS 3/3; newer guest recovery helper syntax PASS, recovery behavior runtime-unverified. |
 | Build and packaging | Reviewed; staged build dependencies locally | Partially verified | Meson GCC/Clang builds PASS; `mkarchiso` and ISO generation NOT RUN. |
@@ -85,7 +86,7 @@ The Settings supervisor is not in the selected baseline commit. The retained PID
 
 ## Changed files and Git status
 
-Production and test files changed across the audit campaign: `desktop/protocol-probe/src/probe.c`, `desktop/common/socket-send.h`, `desktop/compositor/src/seyrix.h`, `desktop/compositor/src/window.c`, `desktop/compositor/src/workspace.c`, `desktop/compositor/src/shell.c`, `desktop/compositor/src/shell.h`, `desktop/compositor/meson.build`, `desktop/shell/src/main.c`, `desktop/shell/meson.build`, `tests/compositor-transient-workspace-test.c`, `tests/compositor-window-scene-refs-test.c`, `tests/compositor-shell-send-policy-test.c`, `tests/headless-integration.sh`, `tests/headless-wait-safety-regression.sh`, `tests/qemu-lock.sh`, `tests/qemu-lock-open.py`, `tests/qemu-lock-regression.sh`, and `tests/qemu-graphics-snapshot-permissions-regression.sh`. Documentation also includes `docs/build-guide.md`, this ledger, and `audit/report.md`.
+Production and test files changed across the audit campaign: `desktop/protocol-probe/src/probe.c`, `desktop/common/socket-send.h`, `desktop/compositor/src/seyrix.h`, `desktop/compositor/src/window.c`, `desktop/compositor/src/workspace.c`, `desktop/compositor/src/shell.c`, `desktop/compositor/src/shell.h`, `desktop/compositor/src/popup.c`, `desktop/compositor/meson.build`, `desktop/shell/src/main.c`, `desktop/shell/meson.build`, `tests/compositor-transient-workspace-test.c`, `tests/compositor-window-scene-refs-test.c`, `tests/compositor-shell-send-policy-test.c`, `tests/compositor-popup-cleanup-test.c`, `tests/headless-integration.sh`, `tests/headless-wait-safety-regression.sh`, `tests/qemu-lock.sh`, `tests/qemu-lock-open.py`, `tests/qemu-lock-regression.sh`, and `tests/qemu-graphics-snapshot-permissions-regression.sh`. Documentation also includes `docs/build-guide.md`, this ledger, and `audit/report.md`.
 
 Atomic audit commits:
 
@@ -100,6 +101,8 @@ Atomic audit commits:
 - `b351daf` — add shell-send short-write policy coverage.
 - `3b399de` — avoid stale-errno retry classification after positive short send.
 - `7056ec3` — share the send policy and fix the desktop-shell workspace sender too.
+- `45c3b8a` — add a regression for partial-initialization popup cleanup.
+- `590efd8` — guard popup cleanup when server/list initialization is incomplete.
 
 The audit branch remains isolated and unmerged/unpushed. Full-build and runtime verification are still incomplete.
 
@@ -107,7 +110,7 @@ Codex Security Standard scan completed for baseline `9e81c43` with four findings
 
 ## Resume checklist
 
-1. On resume, review the six Pass 2 commits and confirm the worktree state; documentation updates may remain uncommitted.
+1. On resume, review the eight Pass 2 commits and confirm the worktree state; documentation updates may remain uncommitted.
 2. Add a reproducible test for parent workspace moves if project contract is clarified; review Settings concurrency and child-process shutdown concerns before considering fixes.
 3. Reconcile the preflight snapshot's exact staged helper hashes and missing support scripts in a disposable audit snapshot; do not invoke the protected launcher.
 4. Continue compositor lifecycle, IPC/resource, and release-profile review; record any new confirmed defect before fixing it.

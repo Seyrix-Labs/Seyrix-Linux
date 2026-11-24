@@ -1,12 +1,12 @@
 # Seyrix-Linux Comprehensive Audit Report
 
-**Audit status: INCOMPLETE.** Pass 2 resolved the build-tool blockers in an isolated prefix, expanded compositor and Settings supervisor coverage, and fixed three additional confirmed defects. GCC/Clang builds and the available offline unit suites passed, including unit-only sanitizer runs. Graphical/runtime, ISO, and acceptance verification remain incomplete. This report records verified results and remaining limits; it does not claim the codebase is bug-free.
+**Audit status: INCOMPLETE.** Pass 2 resolved the build-tool blockers in an isolated prefix, expanded compositor and Settings supervisor coverage, and fixed four additional confirmed defects. GCC/Clang builds and the available offline unit suites passed, including unit-only sanitizer runs. Graphical/runtime, ISO, and acceptance verification remain incomplete. This report records verified results and remaining limits; it does not claim the codebase is bug-free.
 
 ## Executive summary
 
 The audit began from clean commit `9e81c43cbe440d1149de5dcef8d2f6661dc81b8` (`phase2d1-hybrid-window-management`) and uses isolated branch `audit/comprehensive-stabilization` in `/var/tmp/seyrix-linux-audit-20261124`.
 
-The first pass fixed two high-severity harness security defects (shell command injection through `eval`, and symlink-based arbitrary file truncation through the predictable QEMU lock path), corrected timeout overflow, and added a missing Wayland shared-memory pool failure check. Pass 2 also fixed three compositor defects: late transient-parent workspace assignment, dangling scene references on allocation failure, and stale-`errno` handling after a short panel send. The late-parent regression failed before the fix and passed after it. The existing qemu-lock and headless-wait regressions pass; snapshot coverage from the first pass was on a disposable fixture, not the protected candidate.
+The first pass fixed two high-severity harness security defects (shell command injection through `eval`, and symlink-based arbitrary file truncation through the predictable QEMU lock path), corrected timeout overflow, and added a missing Wayland shared-memory pool failure check. Pass 2 also fixed four compositor lifecycle/IPC defects: late transient-parent workspace assignment, dangling scene references on allocation failure, stale-`errno` handling in both panel send endpoints, and a crash during partial-initialization cleanup. Regressions reproduced the late-parent issue and popup cleanup crash before their fixes. The existing qemu-lock and headless-wait regressions pass; snapshot coverage from the first pass was on a disposable fixture, not the protected candidate.
 
 The development ISO retains a documented empty root password for local-console access. This is intentional development-image behavior, but review found no release-specific profile or build-time guard that reliably prevents the same base configuration from reaching a release image. The root-console guard gap remains unresolved. A newer Settings helper contains a polling correction; its syntax and the supervisor's offline unit suite pass, but the recovery behavior itself remains runtime-unverified.
 
@@ -35,7 +35,7 @@ Recorded versions: GCC 16.2.1, Clang 23.1.5, Ninja 1.13.2, Meson 1.12.1, wlroots
 
 | Subsystem | Review | Verification | Result |
 | --- | --- | --- | --- |
-| Compositor lifecycle, input, windows, outputs, workspace and layout state | Source review, plus focused review of Wayland object data and transient parenting | GCC/Clang Meson builds; native, ASan+UBSan+LSan, and TSan unit suites (5/5 each); focused regressions | Three additional defects fixed. Unit-only runs; wlroots compositor runtime remains NOT RUN. |
+| Compositor lifecycle, input, windows, outputs, workspace and layout state | Source review, plus focused review of Wayland object data and transient parenting | GCC/Clang Meson builds; native, ASan+UBSan+LSan, and TSan unit suites (6/6 each); focused regressions | Four additional defects fixed. Unit-only runs; wlroots compositor runtime remains NOT RUN. |
 | Shell and Wayland protocol probe | Source review | Full GCC/Clang builds; policy regression for short sends; strict probe compile | Pool-allocation cleanup and stale-errno handling fixed; graphical runtime NOT RUN. |
 | Settings supervisor and recovery harness | Local/remote branch review plus retained reports | Temporary source export built; supervisor suite 3/3 PASS; guest helper Bash syntax PASS | Recovery helper polling reviewed but runtime behavior is NOT RUN. |
 | Build and packaging | Build scripts, Archiso profile, dependency declarations, and isolated dependency staging | Full component builds PASS under GCC and Clang | Meson blockers resolved locally; `mkarchiso`/ISO generation NOT RUN. |
@@ -128,7 +128,18 @@ The send path inspected `errno` after every non-full send, even when `send()` re
 
 The compositor now checks would-block status only when `send()` returned a negative result. `tests/compositor-shell-send-policy-test.c` covers negative would-block, successful full count, short count with stale `EAGAIN`, and other errors. Pass 2 also found the same pattern in the desktop-shell endpoint's `send_workspace_selection`; both endpoints now share `desktop/common/socket-send.h` and the policy is tested at the shared helper.
 
-**Verification:** Clang analysis of both send paths clean; GCC and Clang builds PASS; compositor suite PASS (5/5) including ASan+UBSan+LSan and TSan unit runs. The panel/client runtime transport was not exercised. Test commits: `b351daf` and follow-up for the shared helper; implementation commits: `3b399de` and `7056ec3`.
+**Verification:** Clang analysis of both send paths clean; GCC and Clang builds PASS; the final compositor suites PASS (6/6) including ASan+UBSan+LSan and TSan unit runs. The panel/client runtime transport was not exercised. Test commits: `b351daf` and follow-up for the shared helper; implementation commits: `3b399de` and `7056ec3`.
+
+### P2 — Popup cleanup after partial initialization
+
+**Finding ID:** `AUD-COR-005`
+**Affected subsystem:** compositor server/popup teardown in `seyrix_server_finish()` and `seyrix_popup_finish()`.
+
+`seyrix_server_finish()` unconditionally called `seyrix_popup_finish()`, while `server->popups` is initialized only by `seyrix_popup_init()`. On partial or failed initialization, calling finish with a zero-initialized server therefore passed an uninitialized list to cleanup and crashed. The new `tests/compositor-popup-cleanup-test.c` reproduced a SIGSEGV before the fix.
+
+Popup cleanup now guards a null server and uninitialized list pointers, allowing teardown to run safely after partial initialization.
+
+**Verification:** Regression reproduced the crash before the fix. Afterward, native GCC, Clang, ASan+UBSan+LSan, and TSan compositor suites each passed 6/6; full GCC and Clang builds passed. These are offline unit/build checks; compositor runtime integration remains NOT RUN. Commits `45c3b8a` (regression) and `590efd8` (fix).
 
 ### Non-actionable exploratory observation
 
@@ -164,13 +175,14 @@ The retained PID 8248 attempt did not identify which strict recovery predicate f
 
 - `bash -n build/*.sh tests/*.sh`; AST parse of the repository's two Python tests; Tcl completeness check for `.exp` and `.tcl` files.
 - `tests/headless-wait-safety-regression.sh` and `tests/qemu-lock-regression.sh`.
-- GCC Meson build of all compositor sources and native Meson suite: 5/5 PASS.
-- Clang Meson build of all compositor sources and Meson suite: 5/5 PASS.
-- ASan+UBSan build with LeakSanitizer enabled (`ASAN_OPTIONS=detect_leaks=1`): 5/5 unit tests PASS; this was not a running compositor.
-- TSan build and suite: 5/5 unit tests PASS; this suite did not exercise concurrent compositor runtime.
+- GCC Meson build of all compositor sources and native Meson suite: 6/6 PASS.
+- Clang Meson build of all compositor sources and Meson suite: 6/6 PASS.
+- ASan+UBSan build with LeakSanitizer enabled (`ASAN_OPTIONS=detect_leaks=1`): 6/6 unit tests PASS; this was not a running compositor.
+- TSan build and suite: 6/6 unit tests PASS; this suite did not exercise concurrent compositor runtime.
 - Temporary `c3b1eeb` Settings supervisor source export: full build and 3/3 Meson tests PASS.
 - Focused transient-parent regression observed FAIL before the workspace listener fix, PASS afterward.
 - Scene-reference cleanup and shell-send policy regressions PASS.
+- Popup-cleanup regression reproduced SIGSEGV before the fix; post-fix native GCC, Clang, ASan+UBSan+LSan, and TSan suites pass 6/6.
 - `git diff --check` after the targeted changes.
 - QEMU 11.1.3 version command PASS; no guest runtime started.
 - Snapshot helper/lock hash fixture from the first pass: matching fixture PASS, altered-helper negative control rejected; protected acceptance snapshot was not used.
@@ -207,12 +219,14 @@ No test result above implies full release acceptance. The current host cannot ve
 - `desktop/compositor/src/window.c`
 - `desktop/compositor/src/workspace.c`
 - `desktop/compositor/src/shell.c`
+- `desktop/compositor/src/popup.c`
 - `desktop/compositor/meson.build`
 - `desktop/shell/src/main.c`
 - `desktop/shell/meson.build`
 - `tests/compositor-transient-workspace-test.c`
 - `tests/compositor-window-scene-refs-test.c`
 - `tests/compositor-shell-send-policy-test.c`
+- `tests/compositor-popup-cleanup-test.c`
 - `tests/headless-integration.sh`
 - `tests/headless-wait-safety-regression.sh`
 - `tests/qemu-lock.sh`
@@ -236,6 +250,8 @@ Atomic audit commits:
 - `b351daf` — add panel-send short-write policy coverage.
 - `3b399de` — check would-block only after failed panel send.
 - `7056ec3` — share the send policy and fix the desktop-shell workspace sender too.
+- `45c3b8a` — add a regression for partial-initialization popup cleanup.
+- `590efd8` — guard popup cleanup when server/list initialization is incomplete.
 
 The audit branch has not been merged or pushed. No release or ISO promotion occurred.
 
