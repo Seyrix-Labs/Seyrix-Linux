@@ -8,10 +8,13 @@ fi
 
 snapshot_root="$(realpath -e -- "$1")"
 launch_wrapper="$(realpath -e -- "$2")"
+source_tests_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 tests_dir="$snapshot_root/tests"
 driver="$tests_dir/qemu-graphics.sh"
 expect_script="$tests_dir/qemu-graphics.exp"
+lock_script="$tests_dir/qemu-lock.sh"
+lock_helper="$tests_dir/qemu-lock-open.py"
 
 [[ -x "$launch_wrapper" ]] || fail "launch wrapper is not executable: $launch_wrapper"
 tag="$(sed -n 's/^tag=//p' "$launch_wrapper")"
@@ -32,6 +35,22 @@ for script in qemu-graphics.sh qemu-lock.sh qemu-graphics.exp qemu-guest-helper.
   [[ -x "$path" ]] || fail "required executable lost its execute permission: $path"
   printf 'PASS: executable %s\n' "$path"
 done
+
+[[ "$(realpath -e -- "$lock_helper")" == "$lock_helper" ]] ||
+  fail "QEMU lock helper resolves outside the execution snapshot"
+[[ -r "$lock_helper" ]] || fail "QEMU lock helper is missing or unreadable: $lock_helper"
+grep -Fq '"$script_dir/qemu-lock-open.py"' "$lock_script" ||
+  fail "QEMU lock script does not invoke its sibling lock helper"
+source_helper_hash="$(sha256sum -- "$source_tests_dir/qemu-lock-open.py" | awk '{print $1}')"
+snapshot_helper_hash="$(sha256sum -- "$lock_helper" | awk '{print $1}')"
+[[ "$snapshot_helper_hash" == "$source_helper_hash" ]] ||
+  fail "snapshot QEMU lock helper differs from the reviewed source"
+source_lock_hash="$(sha256sum -- "$source_tests_dir/qemu-lock.sh" | awk '{print $1}')"
+snapshot_lock_hash="$(sha256sum -- "$lock_script" | awk '{print $1}')"
+[[ "$snapshot_lock_hash" == "$source_lock_hash" ]] ||
+  fail "snapshot QEMU lock script differs from the reviewed source"
+printf 'PASS: readable QEMU lock helper resolves within the execution snapshot\n'
+printf 'PASS: snapshot lock helper and lock script match reviewed source SHA-256\n'
 
 for path in "$tests_dir/qemu-graphics-preflight.sh" "$snapshot_root/build/retention.sh"; do
   [[ "$(realpath -e -- "$path")" == "$path" ]] || fail "sourced file resolves outside the execution snapshot: $path"
