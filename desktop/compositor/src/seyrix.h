@@ -178,6 +178,7 @@ struct seyrix_window {
 	struct wl_listener destroy;
 	struct wl_listener request_move;
 	struct wl_listener request_resize;
+	struct wl_listener parent_change;
 	int last_width;
 	int last_height;
 	int last_min_width;
