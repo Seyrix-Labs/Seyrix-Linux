@@ -1,6 +1,40 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+
+validate_lock_timeout() {
+  local value="$1" destination="$2" normalized
+  if [[ ! "$value" =~ ^[0-9]+$ ]]; then
+    echo "SEYRIX_QEMU_LOCK_TIMEOUT_SEC must be an integer from 0 through 3600." >&2
+    return 1
+  fi
+  normalized="${value#"${value%%[!0]*}"}"
+  normalized="${normalized:-0}"
+  if (( ${#normalized} > 4 )) || (( 10#$normalized > 3600 )); then
+    echo "SEYRIX_QEMU_LOCK_TIMEOUT_SEC must be an integer from 0 through 3600." >&2
+    return 1
+  fi
+  printf -v "$destination" '%s' "$normalized"
+}
+
+if [[ "${1:-}" == "--_locked" ]]; then
+  shift
+else
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "Required command is missing: python3 (safe lock-file opening)." >&2
+    exit 2
+  fi
+  lock_file="${SEYRIX_QEMU_LOCK_FILE:-${TMPDIR:-/tmp}/seyrix-qemu-acceptance.lock}"
+  lock_timeout="${SEYRIX_QEMU_LOCK_TIMEOUT_SEC:-30}"
+  if ! validate_lock_timeout "$lock_timeout" lock_timeout; then
+    exit 2
+  fi
+  export SEYRIX_QEMU_LOCK_TIMEOUT_SEC="$lock_timeout"
+  exec python3 "$script_dir/qemu-lock-open.py" "$lock_file" "$lock_timeout" -- \
+    bash "$script_dir/qemu-lock.sh" --_locked "$@"
+fi
+
 if (( $# < 2 )) || [[ "$1" != "--" ]]; then
   echo "Usage: $0 -- command [argument ...]" >&2
   exit 2
@@ -10,25 +44,13 @@ target_command=("$@")
 
 lock_file="${SEYRIX_QEMU_LOCK_FILE:-${TMPDIR:-/tmp}/seyrix-qemu-acceptance.lock}"
 lock_timeout="${SEYRIX_QEMU_LOCK_TIMEOUT_SEC:-30}"
-if [[ ! "$lock_timeout" =~ ^[0-9]+$ ]] || (( lock_timeout > 3600 )); then
-  echo "SEYRIX_QEMU_LOCK_TIMEOUT_SEC must be an integer from 0 through 3600." >&2
+lock_fd="${SEYRIX_QEMU_LOCK_FD:-}"
+if ! validate_lock_timeout "$lock_timeout" lock_timeout; then
   exit 2
 fi
-if ! command -v flock >/dev/null 2>&1; then
-  echo "Required command is missing: flock (util-linux)." >&2
+if [[ ! "$lock_fd" =~ ^[0-9]+$ ]]; then
+  echo "Internal error: safe QEMU lock descriptor was not inherited." >&2
   exit 2
-fi
-
-lock_dir="$(dirname -- "$lock_file")"
-mkdir -p -- "$lock_dir"
-exec {lock_fd}>"$lock_file"
-if ! flock -w "$lock_timeout" "$lock_fd"; then
-  echo "Timed out after ${lock_timeout}s waiting for the QEMU test lock: $lock_file" >&2
-  owner_file="${lock_file}.owner"
-  if [[ -r "$owner_file" ]]; then
-    cat -- "$owner_file" >&2
-  fi
-  exit 75
 fi
 
 # Do not start a harness guest while any QEMU system process is already alive.
@@ -57,6 +79,7 @@ fi
 
 lock_token="$(date -u +%Y%m%dT%H%M%SZ)-$$-${RANDOM}"
 owner_file="${lock_file}.owner"
+owner_temp="$(mktemp -- "${owner_file}.tmp.XXXXXXXX")"
 {
   printf 'Lock token: %s\n' "$lock_token"
   printf 'Lock owner PID: %s\n' "$$"
@@ -65,7 +88,13 @@ owner_file="${lock_file}.owner"
   printf 'Command:'
   printf ' %q' "$@"
   printf '\n'
-} > "$owner_file"
+} > "$owner_temp"
+chmod 0644 -- "$owner_temp"
+if ! mv -fT -- "$owner_temp" "$owner_file"; then
+  rm -f -- "$owner_temp"
+  echo "Could not safely publish QEMU lock owner record: $owner_file" >&2
+  exit 2
+fi
 
 child_pid=""
 child_is_owned() {
