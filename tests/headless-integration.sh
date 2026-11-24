@@ -101,9 +101,9 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 wait_for() {
-	local name="$1" seconds="$2" command="$3" started=$SECONDS
+	local name="$1" seconds="$2" predicate="$3" started=$SECONDS
 	while (( SECONDS - started < seconds )); do
-		if eval "$command"; then
+		if "$predicate"; then
 			record "$name" PASS "observed after $((SECONDS - started))s"
 			return 0
 		fi
@@ -111,6 +111,20 @@ wait_for() {
 	done
 	record "$name" FAIL "timed out after ${seconds}s; see $log"
 	return 1
+}
+
+compositor_ready() {
+	grep -q 'SEYRIX_COMPOSITOR_READY=1' "$log" &&
+		[[ -S "$runtime_dir/$WAYLAND_DISPLAY" ]]
+}
+
+initial_terminal_mapped() {
+	grep -q 'Window mapped:' "$log" && pgrep -x weston-terminal >/dev/null
+}
+
+panel_mapped() {
+	grep -q 'Layer shell surface mapped namespace=seyrix-panel' "$log" &&
+		pgrep -x seyrix-shell >/dev/null
 }
 
 run_probe() {
@@ -213,12 +227,9 @@ export UBSAN_OPTIONS="${UBSAN_OPTIONS:-halt_on_error=1:print_stacktrace=1}"
 compositor_pid=$!
 printf 'Compositor PID: %s\n' "$compositor_pid" >> "$run_root/run-metadata.txt"
 
-wait_for compositor_ready 30 \
-	"grep -q 'SEYRIX_COMPOSITOR_READY=1' '$log' && test -S '$runtime_dir/$WAYLAND_DISPLAY'" || true
-wait_for initial_terminal_mapped 30 \
-	"grep -q 'Window mapped:' '$log' && pgrep -x weston-terminal >/dev/null" || true
-wait_for panel_mapped 30 \
-	"grep -q 'Layer shell surface mapped namespace=seyrix-panel' '$log' && pgrep -x seyrix-shell >/dev/null" || true
+wait_for compositor_ready 30 compositor_ready || true
+wait_for initial_terminal_mapped 30 initial_terminal_mapped || true
+wait_for panel_mapped 30 panel_mapped || true
 
 if grep -q 'SEYRIX_COMPOSITOR_READY=1' "$log"; then
 	run_probe state_cycle state --state-cycle
