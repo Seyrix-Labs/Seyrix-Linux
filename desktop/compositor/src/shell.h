@@ -1,7 +1,13 @@
 #ifndef SEYRIX_SHELL_H
 #define SEYRIX_SHELL_H
 
+#include <errno.h>
+
 #include "seyrix.h"
+
+static inline bool seyrix_shell_send_would_block(ssize_t sent, int error) {
+	return sent < 0 && (error == EAGAIN || error == EWOULDBLOCK);
+}
 
 bool seyrix_shell_init(struct seyrix_server *server);
 bool seyrix_shell_start(struct seyrix_server *server);
