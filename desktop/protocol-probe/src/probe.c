@@ -264,6 +264,11 @@ static bool attach_buffer(struct probe_surface *target, int width, int height) {
 	}
 
 	struct wl_shm_pool *pool = wl_shm_create_pool(probe->shm, fd, (int32_t)size);
+	if (pool == NULL) {
+		munmap(mapping, size);
+		close(fd);
+		return false;
+	}
 	struct wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, width, height,
 		width * (int)sizeof(uint32_t), WL_SHM_FORMAT_XRGB8888);
 	wl_shm_pool_destroy(pool);
