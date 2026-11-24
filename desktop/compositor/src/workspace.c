@@ -4,6 +4,13 @@
 
 #include "popup.h"
 
+static void remove_listener(struct wl_listener *listener) {
+	if (listener->link.prev != NULL && listener->link.next != NULL) {
+		wl_list_remove(&listener->link);
+		wl_list_init(&listener->link);
+	}
+}
+
 static struct seyrix_workspace *active_workspace(struct seyrix_server *server) {
 	if (server->active_workspace_index >= SEYRIX_WORKSPACE_COUNT) {
 		return NULL;
@@ -37,6 +44,36 @@ static struct seyrix_window *window_from_parent_toplevel(
 		tree = tree->node.parent;
 	}
 	return NULL;
+}
+
+static void handle_toplevel_parent_change(struct wl_listener *listener,
+		void *data) {
+	(void)data;
+	struct seyrix_window *window =
+		wl_container_of(listener, window, parent_change);
+	struct seyrix_window *parent =
+		window_from_parent_toplevel(window->xdg_toplevel->parent);
+	if (parent == NULL || parent->workspace == NULL || window->workspace == NULL ||
+			parent->workspace == window->workspace) {
+		return;
+	}
+
+	struct seyrix_workspace *source = window->workspace;
+	struct seyrix_workspace *destination = parent->workspace;
+	seyrix_wm_detach_window(window);
+	if (source->focused_window == window) {
+		source->focused_window = NULL;
+	}
+	wl_list_remove(&window->workspace_link);
+	wl_list_insert(&destination->windows, &window->workspace_link);
+	window->workspace = destination;
+	seyrix_wm_attach_window(window, destination);
+	seyrix_wm_relayout_workspace(source);
+	if (window->server->focused_window == window &&
+			!seyrix_workspace_window_is_visible(window)) {
+		seyrix_focus_window(window->server, NULL);
+		seyrix_focus_next_window(window->server, window);
+	}
 }
 
 bool seyrix_workspaces_init(struct seyrix_server *server) {
@@ -123,11 +160,18 @@ struct wlr_scene_tree *seyrix_workspace_attach_window(
 	window->workspace = workspace;
 	wl_list_init(&window->workspace_link);
 	wl_list_insert(&workspace->windows, &window->workspace_link);
+	window->parent_change.notify = handle_toplevel_parent_change;
+	wl_signal_add(&window->xdg_toplevel->events.set_parent,
+		&window->parent_change);
 	return workspace->scene_tree;
 }
 
 void seyrix_workspace_forget_window(struct seyrix_window *window) {
-	if (window == NULL || window->workspace == NULL) {
+	if (window == NULL) {
+		return;
+	}
+	remove_listener(&window->parent_change);
+	if (window->workspace == NULL) {
 		return;
 	}
 	struct seyrix_workspace *workspace = window->workspace;
