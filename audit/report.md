@@ -109,6 +109,8 @@ A direct strict C17 compile without a feature-test macro reported an implicit `m
 
 An independent read-only security reviewer examined image credentials, user/session configuration, build profiles, and selected compositor/shell entry points. No other confirmed source credential, authorization, path traversal, or input-handling vulnerability was reported. This is scoped evidence, not a claim that every possible attack surface is free of defects.
 
+The Codex Security Standard scan completed on the baseline revision with four findings: two high and two medium. The scan includes the two fixed harness vulnerabilities, the bounded-timeout defect, and the documented development-image root-console posture. The account access advisory returned `not_granted`; the scan completed, but protected results may not be displayable in some account views.
+
 ## Settings recovery review
 
 The local `codex/phase2d3b5-system-settings` branch had a P2 recovery-test timing issue: the helper sampled the launch event, process identity, and Settings startup event once. A child can be launched before it has completed exec and emitted its startup marker, so the harness can reject a valid child prematurely. The retained PID 8248 evidence does not establish whether this was the sole failed predicate.
@@ -177,6 +179,7 @@ Atomic audit commits:
 - `0f7266e` — remove shell evaluation from headless readiness checks.
 - `caa442e` — harden QEMU lock files, timeout bounds, and snapshot consistency.
 - `1ba124d` — record this report, ledger, and Python dependency.
+- `7075b57` — record the final isolated commit history.
 
 The audit branch has not been merged or pushed. No release or ISO promotion occurred.
 

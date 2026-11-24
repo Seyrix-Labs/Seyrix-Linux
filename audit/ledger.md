@@ -83,8 +83,11 @@ Atomic audit commits:
 - `0f7266e` — headless readiness injection fix and regression.
 - `caa442e` — QEMU lock path, timeout, owner, and snapshot hardening.
 - `1ba124d` — audit documentation and Python dependency note.
+- `7075b57` — record the final isolated commit history.
 
 The audit branch remains isolated and unmerged/unpushed. Full-build and runtime verification are still incomplete.
+
+Codex Security Standard scan completed for baseline `9e81c43` with four findings (two high, two medium). The account advisory returned `not_granted`; the source review and report are retained locally.
 
 ## Resume checklist
 
