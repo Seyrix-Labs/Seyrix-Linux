@@ -41,6 +41,19 @@ static void log_geometry_evidence(const char *event,
 		window->scene_tree->node.y, geometry.width, geometry.height);
 }
 
+void seyrix_window_clear_scene_refs(struct seyrix_window *window) {
+	if (window == NULL) {
+		return;
+	}
+	if (window->xdg_toplevel != NULL && window->xdg_toplevel->base != NULL &&
+			window->xdg_toplevel->base->data == window->surface_tree) {
+		window->xdg_toplevel->base->data = NULL;
+	}
+	if (window->scene_tree != NULL && window->scene_tree->node.data == window) {
+		window->scene_tree->node.data = NULL;
+	}
+}
+
 void seyrix_focus_window(struct seyrix_server *server,
 		struct seyrix_window *window) {
 	if (server->seat == NULL) {
@@ -318,11 +331,8 @@ static void handle_window_destroy(struct wl_listener *listener, void *data) {
 	seyrix_window_state_destroy(window);
 	seyrix_decoration_window_destroy(window);
 	seyrix_workspace_forget_window(window);
-	if (window->xdg_toplevel->base->data == window->surface_tree) {
-		window->xdg_toplevel->base->data = NULL;
-	}
+	seyrix_window_clear_scene_refs(window);
 	if (window->scene_tree != NULL) {
-		window->scene_tree->node.data = NULL;
 		wlr_scene_node_destroy(&window->scene_tree->node);
 	}
 	wlr_log(WLR_INFO, "Window destroyed");
@@ -372,6 +382,7 @@ static void handle_new_toplevel(struct wl_listener *listener, void *data) {
 	xdg_toplevel->base->data = window->surface_tree;
 	if (!seyrix_window_state_attach(window)) {
 		wlr_log(WLR_ERROR, "Cannot allocate xdg-shell window-state manager");
+		seyrix_window_clear_scene_refs(window);
 		wlr_scene_node_destroy(&window->scene_tree->node);
 		seyrix_workspace_forget_window(window);
 		wlr_xdg_toplevel_send_close(xdg_toplevel);

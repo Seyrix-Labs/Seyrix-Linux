@@ -90,3 +90,16 @@ transient_workspace_test = executable(
   dependencies: [wlroots, wayland_server, xkbcommon],
 )
 test('compositor transient workspace', transient_workspace_test)
+
+window_scene_refs_test = executable(
+  'compositor-window-scene-refs-test',
+  files(
+    '../../tests/compositor-window-scene-refs-test.c',
+    'src/window.c',
+  ),
+  include_directories: 'src',
+  c_args: ['-DWLR_USE_UNSTABLE', '-ffunction-sections'],
+  link_args: ['-Wl,--gc-sections'],
+  dependencies: [wlroots, wayland_server, xkbcommon],
+)
+test('compositor window scene references', window_scene_refs_test)
