@@ -349,6 +349,10 @@ void seyrix_popup_dismiss_layer_surface(struct wlr_layer_surface_v1 *surface) {
 }
 
 void seyrix_popup_finish(struct seyrix_server *server) {
+	if (server == NULL || server->popups.next == NULL ||
+			server->popups.prev == NULL) {
+		return;
+	}
 	remove_listener(&server->new_popup);
 	while (!wl_list_empty(&server->popups)) {
 		struct seyrix_popup *popup = wl_container_of(server->popups.next,
