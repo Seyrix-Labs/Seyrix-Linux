@@ -24,8 +24,11 @@ Keep pacman's signature checks enabled:
 wsl -d archlinux -u root -- pacman-key --init
 wsl -d archlinux -u root -- pacman-key --populate archlinux
 wsl -d archlinux -u root -- pacman -Syu --noconfirm
-wsl -d archlinux -u root -- pacman -S --needed archiso grub qemu-system-x86 edk2-ovmf expect
+wsl -d archlinux -u root -- pacman -S --needed archiso grub qemu-system-x86 edk2-ovmf expect python
 ```
+
+Python 3 is required by `tests/qemu-lock.sh` for no-follow lock-file handling.
+The Arch package is named `python` and provides the `python3` command.
 
 The build profile uses the official `core` and `extra` repositories and
 requires package signatures. `config/archiso/pacman.conf` starts from the
