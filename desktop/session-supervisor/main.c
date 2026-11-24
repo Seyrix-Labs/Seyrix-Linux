@@ -30,11 +30,17 @@
 
 enum {
 	CONTROL_TIMEOUT_MS = 1000,
+	CONTROL_CLIENT_LIMIT = 32,
 	DISPLAY_POLL_MS = 250,
 	DISPLAY_READY_TIMEOUT_MS = 120000,
 	WAYLAND_SYNC_TIMEOUT_MS = 1000,
 	STABLE_RUNTIME_MS = 60000,
 	CHILD_STOP_TIMEOUT_MS = 2000,
+};
+
+struct pending_control_client {
+	int fd;
+	uint64_t deadline_ms;
 };
 
 struct supervisor_paths {
@@ -70,6 +76,7 @@ struct supervisor {
 	bool trace_enabled;
 	bool ipc_trace_enabled;
 	bool wayland_debug_enabled;
+	struct pending_control_client control_clients[CONTROL_CLIENT_LIMIT];
 };
 
 static volatile sig_atomic_t stop_requested;
@@ -326,10 +333,13 @@ static bool settings_endpoint_ready(const struct supervisor_paths *paths) {
 }
 
 static void accept_control_requests(struct supervisor *supervisor);
+static void service_control_clients(struct supervisor *supervisor,
+		uint64_t now);
 
 static bool service_control_during_probe(void *data) {
 	struct supervisor *supervisor = data;
 	accept_control_requests(supervisor);
+	service_control_clients(supervisor, monotonic_ms());
 	return !supervisor->stopping && !stop_requested;
 }
 
@@ -496,6 +506,12 @@ static bool unlink_if_same_inode(const char *path,
 }
 
 static void server_finish(struct supervisor *supervisor) {
+	for (size_t index = 0; index < CONTROL_CLIENT_LIMIT; index++) {
+		if (supervisor->control_clients[index].fd >= 0) {
+			close(supervisor->control_clients[index].fd);
+			supervisor->control_clients[index].fd = -1;
+		}
+	}
 	if (supervisor->listener_fd >= 0) {
 		close(supervisor->listener_fd);
 		supervisor->listener_fd = -1;
@@ -741,26 +757,50 @@ static void accept_control_requests(struct supervisor *supervisor) {
 			close(fd);
 			continue;
 		}
+		size_t slot;
+		for (slot = 0; slot < CONTROL_CLIENT_LIMIT; slot++) {
+			if (supervisor->control_clients[slot].fd < 0) break;
+		}
+		if (slot == CONTROL_CLIENT_LIMIT) {
+			close(fd);
+			continue;
+		}
+		supervisor->control_clients[slot] = (struct pending_control_client){
+			.fd = fd,
+			.deadline_ms = monotonic_ms() + CONTROL_TIMEOUT_MS,
+		};
+	}
+}
+
+static void service_control_clients(struct supervisor *supervisor,
+		uint64_t now) {
+	for (size_t index = 0; index < CONTROL_CLIENT_LIMIT; index++) {
+		struct pending_control_client *client =
+			&supervisor->control_clients[index];
+		if (client->fd < 0) continue;
 		char command[16] = {0};
-		struct pollfd client_fd = {.fd = fd, .events = POLLIN};
-		int client_ready;
-		do {
-			client_ready = poll(&client_fd, 1, CONTROL_TIMEOUT_MS);
-		} while (client_ready < 0 && errno == EINTR);
-		ssize_t received = client_ready > 0 ?
-			recv(fd, command, sizeof(command) - 1, 0) : -1;
+		ssize_t received = recv(client->fd, command, sizeof(command),
+			MSG_DONTWAIT | MSG_TRUNC);
+		if (received < 0 && (errno == EAGAIN || errno == EWOULDBLOCK ||
+				errno == EINTR) && now < client->deadline_ms) {
+			continue;
+		}
+		if (received < 0 || received == 0) {
+			(void)close(client->fd);
+			client->fd = -1;
+			continue;
+		}
 		const char *reply = "NO";
-		if (received > 0 && seyrix_supervisor_packet_matches(command,
-				(size_t)received, "PING")) {
+		if (seyrix_supervisor_packet_matches(command, (size_t)received, "PING")) {
 			reply = "READY";
-		} else if (received > 0 && seyrix_supervisor_packet_matches(command,
+		} else if (seyrix_supervisor_packet_matches(command,
 				(size_t)received, "OPEN")) {
 			/* Reap a just-closed child before deciding whether this is a reopen. */
 			reap_settings_child(supervisor);
 			if (!supervisor->open_requested && supervisor->settings_pid <= 0) {
 				supervisor->open_requested = true;
 				supervisor->attempts = 0;
-				supervisor->retry_at_ms = monotonic_ms();
+				supervisor->retry_at_ms = now;
 				supervisor->readiness_deadline_ms = 0;
 				supervisor->attempt_started = false;
 				fprintf(stderr,
@@ -768,7 +808,7 @@ static void accept_control_requests(struct supervisor *supervisor) {
 					(long)getpid());
 			}
 			reply = "OK";
-		} else if (received > 0 && seyrix_supervisor_packet_matches(command,
+		} else if (seyrix_supervisor_packet_matches(command,
 				(size_t)received, "STOP")) {
 			supervisor->stopping = true;
 			reply = "OK";
@@ -776,8 +816,9 @@ static void accept_control_requests(struct supervisor *supervisor) {
 				"SEYRIX_SETTINGS_SUPERVISOR event=session-end pid=%ld\n",
 				(long)getpid());
 		}
-		(void)send(fd, reply, strlen(reply), MSG_NOSIGNAL);
-		close(fd);
+		(void)send(client->fd, reply, strlen(reply), MSG_NOSIGNAL);
+		(void)close(client->fd);
+		client->fd = -1;
 	}
 }
 
@@ -836,6 +877,7 @@ static int run_manager(struct supervisor *supervisor) {
 		return 1;
 	}
 	while (!stop_requested && !supervisor->stopping) {
+		service_control_clients(supervisor, monotonic_ms());
 		manager_step(supervisor, monotonic_ms());
 		struct pollfd poll_fds[2] = {
 			{
@@ -861,6 +903,7 @@ static int run_manager(struct supervisor *supervisor) {
 		if (result > 0 && (poll_fds[0].revents & POLLIN) != 0) {
 			accept_control_requests(supervisor);
 		}
+		service_control_clients(supervisor, monotonic_ms());
 		if (poll_count == 2 && poll_fds[1].revents != 0) {
 			trace_drain(supervisor);
 		}
@@ -886,6 +929,9 @@ static int serve(void) {
 		.trace_fd = -1,
 		.wayland_trace_stream = NULL,
 	};
+	for (size_t index = 0; index < CONTROL_CLIENT_LIMIT; index++) {
+		supervisor.control_clients[index].fd = -1;
+	}
 	const char *wayland_debug = getenv("WAYLAND_DEBUG");
 	const char *ipc_trace = getenv("SEYRIX_SETTINGS_IPC_TRACE");
 	supervisor.ipc_trace_enabled = ipc_trace != NULL &&
