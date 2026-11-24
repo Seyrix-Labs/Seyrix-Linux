@@ -1,16 +1,16 @@
 # Seyrix-Linux Comprehensive Audit Report
 
-**Audit status: INCOMPLETE.** Four baseline defects were corrected on the isolated audit branch. Targeted verification passed. Full project build, integration testing, ISO build, and QEMU acceptance could not run on this host. This report records verified results and remaining limits; it does not claim the codebase is bug-free.
+**Audit status: INCOMPLETE.** Pass 2 resolved the build-tool blockers in an isolated prefix, expanded compositor and Settings supervisor coverage, and fixed three additional confirmed defects. GCC/Clang builds and the available offline unit suites passed, including unit-only sanitizer runs. Graphical/runtime, ISO, and acceptance verification remain incomplete. This report records verified results and remaining limits; it does not claim the codebase is bug-free.
 
 ## Executive summary
 
 The audit began from clean commit `9e81c43cbe440d1149de5dcef8d2f6661dc81b8` (`phase2d1-hybrid-window-management`) and uses isolated branch `audit/comprehensive-stabilization` in `/var/tmp/seyrix-linux-audit-20261124`.
 
-The review found and fixed two high-severity test-harness security defects: shell command injection through `eval` in the root-run headless test, and symlink-based arbitrary file truncation through the predictable QEMU lock path in shared `/tmp`. It also corrected QEMU lock timeout overflow, added lock-file owner validation, and added a missing allocation-failure check and cleanup in the Wayland protocol probe. Regression checks for wait predicates, lock validation/behavior, and prepared snapshot helper/source hashes passed.
+The first pass fixed two high-severity harness security defects (shell command injection through `eval`, and symlink-based arbitrary file truncation through the predictable QEMU lock path), corrected timeout overflow, and added a missing Wayland shared-memory pool failure check. Pass 2 also fixed three compositor defects: late transient-parent workspace assignment, dangling scene references on allocation failure, and stale-`errno` handling after a short panel send. The late-parent regression failed before the fix and passed after it. The existing qemu-lock and headless-wait regressions pass; snapshot coverage from the first pass was on a disposable fixture, not the protected candidate.
 
-The development ISO retains a documented empty root password for local-console access. This is treated as an intentional development-image security posture, not as an unreviewed fix target; it is unsuitable for production without a deliberate policy change. A historical Settings recovery helper had a timing-related false-failure risk; a newer remote branch contains a polling correction, but neither this correction nor Phase 2D.3B.5 runtime behavior was validated here.
+The development ISO retains a documented empty root password for local-console access. This is intentional development-image behavior, but review found no release-specific profile or build-time guard that reliably prevents the same base configuration from reaching a release image. The root-console guard gap remains unresolved. A newer Settings helper contains a polling correction; its syntax and the supervisor's offline unit suite pass, but the recovery behavior itself remains runtime-unverified.
 
-**Release-readiness: NOT READY for production or acceptance completion.** Full build and runtime evidence are missing, the Settings change is unverified, and Phase 2D.3B.5 remains INCOMPLETE. The existing candidate ISO and historical evidence were not changed, and the protected acceptance launcher was not invoked.
+**Release-readiness: NOT READY for production or acceptance completion.** Native build and unit evidence now pass, but graphical/runtime evidence, acceptance-preflight reconciliation, and release-profile protection remain outstanding. Phase 2D.3B.5 remains INCOMPLETE. The existing candidate ISO and historical evidence were not changed, and the protected acceptance launcher was not invoked.
 
 ## Scope and baseline
 
@@ -27,18 +27,20 @@ The repository also has later Settings branches. The selected audit baseline doe
 
 ### Environment
 
-Available: GCC 16, Clang, Ninja, `pkg-config`, `wayland-scanner`, Python 3, and Wayland client/server development packages. Missing: Meson, wlroots 0.20, `mkarchiso`, ShellCheck, Expect, Tcl, and QEMU. The host user is non-root. Therefore the established Meson build, ISO build, and QEMU/Expect acceptance workflows were not run.
+The first-pass host lacked Meson, wlroots 0.20, ShellCheck, Expect, Tcl, and QEMU. Pass 2 staged project-compatible dependencies under `/var/tmp/seyrix-linux-audit-20261124-deps/root` and Meson 1.12.1 in `/var/tmp/seyrix-linux-audit-20261124-env`. Arch package signatures were verified before extraction; no host packages or Builder VM state were changed.
+
+Recorded versions: GCC 16.2.1, Clang 23.1.5, Ninja 1.13.2, Meson 1.12.1, wlroots 0.20.2, wlr-protocols 1.0, libliftoff 0.5.0, Wayland server 1.26.0, Wayland protocols 1.50, xkbcommon 1.13.2, ShellCheck 0.11.0, Tcl 8.6.16, Expect 5.45.4, and QEMU 11.1.3. QEMU was only queried for its version; no VM or guest runtime was launched. `mkarchiso` was not staged. ISO generation and acceptance campaigns remain NOT RUN.
 
 ### Audit coverage
 
 | Subsystem | Review | Verification | Result |
 | --- | --- | --- | --- |
-| Compositor lifecycle, input, windows, outputs, workspace and layout state | Source review of compositor implementation and pure layout/config modules | GCC `-fanalyzer`; ASan+UBSan window-management unit compiled with `-D_POSIX_C_SOURCE=200809L` | No additional confirmed actionable defect. Full wlroots runtime remains NOT RUN. |
-| Shell and Wayland protocol probe | Source review | Strict C17 compile of probe with generated xdg-shell and xdg-decoration bindings | Pool-allocation failure handling corrected; runtime NOT RUN. |
-| Settings supervisor and recovery harness | Read-only review of local and remote branch history plus retained investigation documentation | QEMU/Expect unavailable | Historical timing false-negative identified; remote polling correction not runtime-verified. |
-| Build and packaging | Build scripts, Archiso profile and dependency declarations reviewed | Tool availability/preflight only | Full build and ISO generation BLOCKED / NOT RUN. |
-| QEMU and shell test infrastructure | Shell, Python, lock, wait, evidence and snapshot test paths reviewed | Targeted regression scripts and disposable snapshot fixture | Targeted checks PASS, including timeout overflow/normalization and lock ownership; actual QEMU/Expect run NOT RUN. |
-| Security boundaries and image configuration | Independent read-only security review plus focused source-to-sink validation | Reproduced baseline lock truncation; headless injection reproduced by assigned reviewer | Two harness vulnerabilities fixed; empty-password console risk retained and documented. |
+| Compositor lifecycle, input, windows, outputs, workspace and layout state | Source review, plus focused review of Wayland object data and transient parenting | GCC/Clang Meson builds; native, ASan+UBSan+LSan, and TSan unit suites (5/5 each); focused regressions | Three additional defects fixed. Unit-only runs; wlroots compositor runtime remains NOT RUN. |
+| Shell and Wayland protocol probe | Source review | Full GCC/Clang builds; policy regression for short sends; strict probe compile | Pool-allocation cleanup and stale-errno handling fixed; graphical runtime NOT RUN. |
+| Settings supervisor and recovery harness | Local/remote branch review plus retained reports | Temporary source export built; supervisor suite 3/3 PASS; guest helper Bash syntax PASS | Recovery helper polling reviewed but runtime behavior is NOT RUN. |
+| Build and packaging | Build scripts, Archiso profile, dependency declarations, and isolated dependency staging | Full component builds PASS under GCC and Clang | Meson blockers resolved locally; `mkarchiso`/ISO generation NOT RUN. |
+| QEMU and shell test infrastructure | Shell, Python, Tcl/Expect, lock, wait, snapshot, and preflight paths | Lock/wait regressions and syntax/completeness PASS; ShellCheck exits 1 with eight warnings | QEMU version recorded; no guest or protected acceptance run. Snapshot staging mismatch remains unresolved. |
+| Security boundaries and image configuration | Read-only review plus focused reproductions | Baseline injection and lock truncation evidence retained | Dev console behavior preserved; absence of a release-specific guard confirmed. |
 | Historical acceptance candidate and evidence | Preserved; not used for execution | Protected launcher NOT RUN | Candidate/evidence unchanged; Phase 2D.3B.5 remains INCOMPLETE. |
 
 The audit focused on production C modules, build/configuration surfaces, shell/Python test infrastructure, and the specifically identified Settings recovery history. It did not perform visual review of every historical screenshot or exhaustively inspect every binary evidence file.
@@ -95,6 +97,39 @@ The correction checks for a null pool, unmaps the buffer, closes the descriptor,
 
 **Verification:** Strict C17 GCC compilation with generated protocol bindings PASS. A deterministic Wayland allocation-failure regression seam was not available, so runtime fault injection is NOT RUN.
 
+### P2 — Late transient-parent workspace assignment
+
+**Finding ID:** `AUD-COR-002`
+**Affected subsystem:** `desktop/compositor/src/workspace.c`, toplevel workspace attachment.
+
+`handle_new_toplevel` attaches the new window before the client sends the separate `xdg_toplevel.set_parent` request. The compositor had no listener for that later parent assignment, so the child stayed on the active workspace even when its parent belonged to a different workspace. Documentation says transient toplevels attach to their parent's workspace; the request ordering is permitted by xdg-shell.
+
+`tests/compositor-transient-workspace-test.c` creates the child first, sends the parent relationship afterward, and checks workspace ownership. It failed against the original code and passed after the `set_parent` listener rehomes the child and updates layout membership.
+
+**Verification:** Regression FAIL before fix, PASS after fix; full compositor Meson suite PASS. Commit `278221d` adds the reproducer; `e3c0f6a` implements the correction. Existing children following a later parent workspace move remains an unspecified contract question and was not counted as a separate defect.
+
+### P2 — Dangling scene references on window-state allocation failure
+
+**Finding ID:** `AUD-COR-003`
+**Affected subsystem:** `desktop/compositor/src/window.c`, `handle_new_toplevel()`.
+
+After scene creation, `xdg_toplevel->base->data` refers to the scene surface and `scene_tree->node.data` refers to its `seyrix_window`. If `seyrix_window_state_attach()` failed to allocate its state, the error path destroyed the scene and freed the window without clearing those references. A later lookup could follow stale scene/window data.
+
+The new `seyrix_window_clear_scene_refs()` helper removes references only when they point at the current window's owned objects. It is used on this error path and during normal destruction. `tests/compositor-window-scene-refs-test.c` checks both owned-reference clearing and preservation of unrelated data.
+
+**Verification:** Focused ownership regression and full compositor Meson suite PASS. Deterministic failure of the allocator in the real toplevel lifecycle was not injected; that remains NOT RUN. Commit `058433b`.
+
+### P2 — Stale errno after a short panel send
+
+**Finding ID:** `AUD-COR-004`
+**Affected subsystem:** compositor panel status channel in `desktop/compositor/src/shell.c`.
+
+The send path inspected `errno` after every non-full send, even when `send()` returned a positive short count. In that case `errno` can still hold a stale `EAGAIN`, making the incomplete datagram look like a successful deferred send. Clang static analysis flagged the read.
+
+The compositor now checks would-block status only when `send()` returned a negative result. `tests/compositor-shell-send-policy-test.c` covers negative would-block, successful full count, short count with stale `EAGAIN`, and other errors. Pass 2 also found the same pattern in the desktop-shell endpoint's `send_workspace_selection`; both endpoints now share `desktop/common/socket-send.h` and the policy is tested at the shared helper.
+
+**Verification:** Clang analysis of both send paths clean; GCC and Clang builds PASS; compositor suite PASS (5/5) including ASan+UBSan+LSan and TSan unit runs. The panel/client runtime transport was not exercised. Test commits: `b351daf` and follow-up for the shared helper; implementation commits: `3b399de` and `7056ec3`.
+
 ### Non-actionable exploratory observation
 
 A direct strict C17 compile without a feature-test macro reported an implicit `mkdtemp` declaration. This was not a defect in the project's established test target: `desktop/compositor/meson.build` passes `-D_POSIX_C_SOURCE=200809L`. The test was compiled and run under ASan+UBSan with that Meson flag supplied explicitly. No code change was retained.
@@ -113,35 +148,40 @@ The Codex Security Standard scan completed on the baseline revision with four fi
 
 ## Settings recovery review
 
-The local `codex/phase2d3b5-system-settings` branch had a P2 recovery-test timing issue: the helper sampled the launch event, process identity, and Settings startup event once. A child can be launched before it has completed exec and emitted its startup marker, so the harness can reject a valid child prematurely. The retained PID 8248 evidence does not establish whether this was the sole failed predicate.
-
-The newer `origin/codex/phase2d3b5-system-settings` revision (`c3b1eeb`) adds polling and exact-PID startup validation. The change was read-only reviewed, not applied to this audit branch, and not executed because QEMU/Expect are unavailable. Accordingly, it is a known historical harness defect with a newer apparent correction, but runtime verification remains INCOMPLETE. No Phase 2D.3B.5 acceptance launcher was invoked.
+The retained PID 8248 attempt did not identify which strict recovery predicate failed. The newer `origin/codex/phase2d3b5-system-settings` revision (`c3b1eeb`) changes the guest helper to poll up to 150 seconds for the exact launched PID's startup marker and then mapped/IPC evidence. Its reviewed SHA-256 is `6acbf7be712dafa05239f187bc3dd60a36eba8c3c22fc68ea8b39e9af4e18995`; Bash syntax PASSed. The supervisor, restart-policy, control-protocol, and bounded-Wayland-probe suite was exported to a temporary directory, built, and passed 3/3 tests. That does not runtime-verify the guest helper against the image. No production supervisor recovery fix was found in `c3b1eeb`; no Phase 2D.3B.5 acceptance launcher was invoked.
 
 ## Unresolved and suspected issues
 
-- **Suspected, not confirmed:** moving a parent window between workspaces may leave its transient xdg-toplevel children in the original workspace. The compositor reviewer found no existing regression seam and did not make a speculative fix.
-- Settings recovery timing correction on the newer remote branch requires runtime verification.
-- The protocol-probe null-allocation path lacks deterministic fault injection.
-- The intentionally empty root password must be revisited before production use.
-- No additional actionable, reproducible defect was confirmed in the reviewed compositor, shell, configuration, packaging, or harness surfaces beyond those recorded above.
+- **Contract question, not counted as a defect:** whether transient children already assigned to a parent should follow a later parent workspace move is unspecified by current documentation and tests. Pass 2 fixed late `set_parent` assignment only.
+- Settings recovery polling on the newer remote branch requires runtime verification.
+- The protocol-probe null-allocation path and the toplevel state-allocation failure path lack deterministic allocator fault injection; the latter now has a focused ownership test.
+- The intentionally empty root password remains a development workflow; the lack of a release-specific build/profile guard needs a deliberate release-policy fix.
+- Session supervisor control clients are processed serially: a stalled same-session peer can delay queued requests by up to one second per accepted peer; up to 16 peers may be drained in a pass, with listen backlog 8. This is a bounded availability test gap, not a confirmed defect; no concurrency regression was reproduced.
 
 ## Verification results
 
 ### PASS
 
-- Baseline and final Bash syntax checks: `bash -n build/*.sh tests/*.sh`.
-- Baseline and final Python syntax checks: `python3 -m py_compile` for repository test Python files.
+- `bash -n build/*.sh tests/*.sh`; AST parse of the repository's two Python tests; Tcl completeness check for `.exp` and `.tcl` files.
+- `tests/headless-wait-safety-regression.sh` and `tests/qemu-lock-regression.sh`.
+- GCC Meson build of all compositor sources and native Meson suite: 5/5 PASS.
+- Clang Meson build of all compositor sources and Meson suite: 5/5 PASS.
+- ASan+UBSan build with LeakSanitizer enabled (`ASAN_OPTIONS=detect_leaks=1`): 5/5 unit tests PASS; this was not a running compositor.
+- TSan build and suite: 5/5 unit tests PASS; this suite did not exercise concurrent compositor runtime.
+- Temporary `c3b1eeb` Settings supervisor source export: full build and 3/3 Meson tests PASS.
+- Focused transient-parent regression observed FAIL before the workspace listener fix, PASS afterward.
+- Scene-reference cleanup and shell-send policy regressions PASS.
 - `git diff --check` after the targeted changes.
-- Window-management C test compiled with strict warnings and ASan+UBSan, then ran successfully with leak detection enabled.
-- GCC `-fanalyzer` on `desktop/compositor/src/layout-engine.c` and `desktop/compositor/src/wm-config.c`: exit status 0, no diagnostics.
-- Protocol probe strict C17 compile with generated xdg-shell and xdg-decoration protocol bindings.
-- `tests/headless-wait-safety-regression.sh`.
-- `tests/qemu-lock-regression.sh`.
-- Disposable sealed snapshot helper/lock hash check, including altered-helper negative control.
+- QEMU 11.1.3 version command PASS; no guest runtime started.
+- Snapshot helper/lock hash fixture from the first pass: matching fixture PASS, altered-helper negative control rejected; protected acceptance snapshot was not used.
 
 ### FAIL (baseline, corrected)
 
 - Baseline QEMU lock symlink reproduction demonstrated target truncation. This is a confirmed P1 security defect and is fixed in the audit worktree.
+
+### FAIL (tool output; reviewed)
+
+- ShellCheck 0.11.0 exited 1 with eight warning sites: SC2054 ×4 on comma-bearing QEMU arguments, SC2155 ×1 on the `test_run_id` assignment, and SC2034 ×3 for two parsed-but-unused surface identifiers and one unused timeout variable. These were not changed; no additional confirmed defect was established from them.
 
 ### Non-actionable exploratory observation
 
@@ -149,20 +189,30 @@ The newer `origin/codex/phase2d3b5-system-settings` revision (`c3b1eeb`) adds po
 
 ### BLOCKED / NOT RUN
 
-- Full Meson configure/build/tests: BLOCKED by missing Meson and wlroots 0.20.
-- Archiso ISO generation: BLOCKED by missing `mkarchiso` and root-only build environment.
-- Headless/graphical integration and QEMU suites: NOT RUN; QEMU unavailable.
+- Archiso ISO generation: NOT RUN; `mkarchiso` was not staged and the protected acceptance scope forbids consuming candidate authorization.
+- Headless/graphical compositor integration and QEMU suites: NOT RUN. QEMU was staged and versioned, but no guest campaign was launched.
 - Phase 2D.3B.5 protected launcher and acceptance campaign: NOT RUN by explicit restriction.
-- Expect/Tcl validation: NOT RUN; both tools unavailable.
-- ShellCheck: NOT RUN; unavailable.
-- AddressSanitizer/UBSan covered the standalone pure window-management test only. Full compositor sanitizers, ThreadSanitizer, fuzzing, and broader leak checks: NOT RUN.
+- Fuzzing, actual allocator failure injection, and full compositor runtime under ASan/UBSan/LSan/TSan: NOT RUN.
 - Physical hardware and multi-monitor validation: NOT RUN.
+- Recurring acceptance-preflight reproduction remains INCOMPLETE: current checkout lacks `tests/qemu-graphics-preflight.sh` and `build/retention.sh`; retained November 16 evidence records a mismatch between the helper tested and the diagnostic snapshot plus a missing required regression. Protected candidate/snapshot was not altered or invoked.
+- Full audit coverage and release-specific root-console guard are still INCOMPLETE.
 
 No test result above implies full release acceptance. The current host cannot verify system integration or an ISO artifact.
 
 ## Changed files
 
 - `desktop/protocol-probe/src/probe.c`
+- `desktop/common/socket-send.h`
+- `desktop/compositor/src/seyrix.h`
+- `desktop/compositor/src/window.c`
+- `desktop/compositor/src/workspace.c`
+- `desktop/compositor/src/shell.c`
+- `desktop/compositor/meson.build`
+- `desktop/shell/src/main.c`
+- `desktop/shell/meson.build`
+- `tests/compositor-transient-workspace-test.c`
+- `tests/compositor-window-scene-refs-test.c`
+- `tests/compositor-shell-send-policy-test.c`
 - `tests/headless-integration.sh`
 - `tests/headless-wait-safety-regression.sh`
 - `tests/qemu-lock.sh`
@@ -180,16 +230,22 @@ Atomic audit commits:
 - `caa442e` — harden QEMU lock files, timeout bounds, and snapshot consistency.
 - `1ba124d` — record this report, ledger, and Python dependency.
 - `7075b57` — record the final isolated commit history.
+- `278221d` — add a failing regression for late transient-parent assignment.
+- `e3c0f6a` — move a late-parented transient to its parent's workspace.
+- `058433b` — clear owned scene references on window-state allocation failure.
+- `b351daf` — add panel-send short-write policy coverage.
+- `3b399de` — check would-block only after failed panel send.
+- `7056ec3` — share the send policy and fix the desktop-shell workspace sender too.
 
 The audit branch has not been merged or pushed. No release or ISO promotion occurred.
 
 ## Remaining technical debt and next steps
 
-1. Review the final implementation and test diff centrally, then make atomic audit-branch commits.
-2. Use an Arch build host with Meson and wlroots 0.20 to run the standard Meson build/tests and headless integration under the supported sanitizer configuration.
-3. Run ShellCheck and Tcl/Expect syntax checks when those tools are available.
-4. Add deterministic allocation failure injection for the Wayland pool path if a maintainable seam is available.
-5. Validate the Settings recovery polling fix on a non-protected test fixture or in a separately authorized runtime campaign; preserve the existing Phase 2D.3B.5 candidate/evidence.
-6. Resolve or document transient-child workspace migration behavior with a focused test before changing ownership semantics.
-7. Before any production image, define a root console authentication policy and verify all user/service permissions.
-8. Any new ISO or controlled QEMU acceptance campaign needs a separate scope and authorization; do not consume the outstanding Phase 2D.3B.5 acceptance authorization.
+1. Reconcile the exact staged offline regression inputs against a disposable audit snapshot. The current checkout lacks the two support files the snapshot checker requires; never use the protected candidate for this check.
+2. Add deterministic allocation-failure injection for both the probe pool path and compositor toplevel state path if a maintainable seam is available.
+3. Clarify whether existing transient descendants follow parent workspace moves, then add a reproducer before changing behavior.
+4. Add bounded concurrent/stalled-peer tests for the Settings supervisor and investigate child-process shutdown/reaping behavior.
+5. Decide and implement a release profile/build guard for the documented passwordless development console before producing a production image.
+6. Validate the Settings recovery polling helper only in a non-protected runtime fixture; keep Phase 2D.3B.5 candidate and evidence protected.
+7. Continue remaining compositor IPC/resource review, fuzzing, fault injection, and runtime sanitizer coverage.
+8. Any new ISO or QEMU runtime campaign needs separate scope and authorization. Do not consume the outstanding Phase 2D.3B.5 authorization.
