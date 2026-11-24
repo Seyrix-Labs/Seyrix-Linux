@@ -113,3 +113,16 @@ shell_send_policy_test = executable(
   dependencies: [wlroots, wayland_server, xkbcommon],
 )
 test('compositor shell send policy', shell_send_policy_test)
+
+popup_cleanup_test = executable(
+  'compositor-popup-cleanup-test',
+  files(
+    '../../tests/compositor-popup-cleanup-test.c',
+    'src/popup.c',
+  ),
+  include_directories: 'src',
+  c_args: ['-DWLR_USE_UNSTABLE', '-ffunction-sections'],
+  link_args: ['-Wl,--gc-sections'],
+  dependencies: [wlroots, wayland_server, xkbcommon],
+)
+test('compositor popup cleanup', popup_cleanup_test)
