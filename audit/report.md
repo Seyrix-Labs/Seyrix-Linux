@@ -171,7 +171,14 @@ No test result above implies full release acceptance. The current host cannot ve
 - `audit/ledger.md`
 - `audit/report.md`
 
-No commit has been created yet. Fixes should be committed atomically by subsystem after central review; documentation can be committed separately. No merge, push, release, or ISO promotion is authorized.
+Atomic audit commits:
+
+- `711fd21` — handle shared-memory pool allocation failure.
+- `0f7266e` — remove shell evaluation from headless readiness checks.
+- `caa442e` — harden QEMU lock files, timeout bounds, and snapshot consistency.
+- `1ba124d` — record this report, ledger, and Python dependency.
+
+The audit branch has not been merged or pushed. No release or ISO promotion occurred.
 
 ## Remaining technical debt and next steps
 

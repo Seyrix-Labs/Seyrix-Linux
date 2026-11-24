@@ -77,12 +77,17 @@ The Settings supervisor is not in the selected baseline commit. Read-only review
 
 Production and test files changed: `desktop/protocol-probe/src/probe.c`, `tests/headless-integration.sh`, `tests/headless-wait-safety-regression.sh`, `tests/qemu-lock.sh`, `tests/qemu-lock-open.py`, `tests/qemu-lock-regression.sh`, and `tests/qemu-graphics-snapshot-permissions-regression.sh`. Documentation changed: `docs/build-guide.md`, this ledger, and `audit/report.md`.
 
-No audit commit has been created yet. Central review, final verification after all edits, and atomic commits remain the next steps.
+Atomic audit commits:
+
+- `711fd21` — protocol-probe pool allocation failure handling.
+- `0f7266e` — headless readiness injection fix and regression.
+- `caa442e` — QEMU lock path, timeout, owner, and snapshot hardening.
+- `1ba124d` — audit documentation and Python dependency note.
+
+The audit branch remains isolated and unmerged/unpushed. Full-build and runtime verification are still incomplete.
 
 ## Resume checklist
 
-1. Review all source/test diffs, especially lock path validation and snapshot hash checks.
-2. Re-run available shell, Python, direct C sanitizer, analyzer, protocol compile, and targeted harness regressions.
-3. Record the final Codex Security scan state and reconcile its findings with this report.
-4. Commit fixes atomically by subsystem and documentation separately; do not merge/push.
-5. When an Arch build host with Meson, wlroots 0.20, mkarchiso, QEMU, Expect, and Tcl is available, run full build/tests and request a separately scoped controlled acceptance proposal if needed. Do not consume Phase 2D.3B.5 authorization.
+1. On resume, review the existing commit diffs and confirm the worktree is clean.
+2. Record the final Codex Security scan state and reconcile it with this report.
+3. When an Arch build host with Meson, wlroots 0.20, mkarchiso, QEMU, Expect, and Tcl is available, run full build/tests and request a separately scoped controlled acceptance proposal if needed. Do not consume Phase 2D.3B.5 authorization.
