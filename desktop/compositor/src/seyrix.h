@@ -277,6 +277,7 @@ bool seyrix_wm_reload_config(struct seyrix_server *server);
 
 bool seyrix_window_init(struct seyrix_server *server);
 void seyrix_window_finish(struct seyrix_server *server);
+void seyrix_window_clear_scene_refs(struct seyrix_window *window);
 void seyrix_focus_window(struct seyrix_server *server,
 	struct seyrix_window *window);
 void seyrix_focus_next_window(struct seyrix_server *server,
