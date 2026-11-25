@@ -13,6 +13,7 @@ wlroots = dependency('wlroots-0.20', version: ['>=0.20.0', '<0.21.0'])
 wayland_server = dependency('wayland-server')
 xkbcommon = dependency('xkbcommon')
 pixman = dependency('pixman-1')
+egl = dependency('egl')
 wlr_protocols = dependency('wlr-protocols')
 wayland_scanner = find_program('wayland-scanner')
 
@@ -156,3 +157,13 @@ toplevel_lifecycle_failure_test = executable(
   dependencies: [wlroots, wayland_server, xkbcommon],
 )
 test('compositor toplevel lifecycle failure cleanup', toplevel_lifecycle_failure_test)
+
+partial_server_init_test = executable(
+  'compositor-partial-server-init-test',
+  '../../tests/compositor-partial-server-init-test.c',
+  include_directories: ['src', '../common'],
+  c_args: ['-DWLR_USE_UNSTABLE', '-ffunction-sections'],
+  link_args: ['-Wl,--gc-sections', '-Wl,--wrap=wl_display_create'],
+  dependencies: [wlroots, wayland_server, xkbcommon, pixman, egl],
+)
+test('compositor partial server initialization', partial_server_init_test)
