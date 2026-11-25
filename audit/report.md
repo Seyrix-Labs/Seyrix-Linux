@@ -36,7 +36,7 @@ Recorded versions: GCC 16.2.1, Clang 23.1.5, Ninja 1.13.2, Meson 1.12.1, wlroots
 | Subsystem | Review | Verification | Result |
 | --- | --- | --- | --- |
 | Compositor lifecycle, input, windows, outputs, workspace and layout state | Source review, plus focused review of Wayland object data, transient parenting, and injected state allocation failure | Audit GCC/Clang 7/7; integration GCC/Clang 8/8; ASan+UBSan 8/8 with LSan disabled; injected state allocation PASS with LSan enabled; TSan 8/8 | Four additional defects fixed. Full EGL LSan run FAILs on a 1,254-byte libdbus/Mesa dependency leak; wlroots runtime remains NOT RUN. |
-| Shell and Wayland protocol probe | Source review | Full GCC/Clang builds; policy regression for short sends; strict probe compile | Pool-allocation cleanup and stale-errno handling fixed; graphical runtime NOT RUN. |
+| Shell and Wayland protocol probe | Source review plus injected pool-creation failure | GCC/Clang probe builds and 1/1 pool-failure regression; ASan+UBSan+LSan | Pool-allocation cleanup and stale-errno handling fixed; graphical runtime NOT RUN. |
 | Settings supervisor and recovery harness | Integrated `c3b1eeb` in detached worktree; bounded availability review | GCC/Clang suites 4/4; ASan+UBSan+LSan and TSan 4/4; queued PING three repeats at 0.001 s | Head-of-line defect reproduced and fixed offline; guest recovery/QEMU runtime NOT RUN. |
 | Build and packaging | Audit and integrated builder profiles; release policy | All six integrated builders reject release without valid policy; positive/negative fixtures PASS | GCC/Clang projects PASS; `mkarchiso`/ISO generation NOT RUN. |
 | QEMU and shell test infrastructure | Shell, Python, Tcl/Expect, lock, wait, run ID, retention, snapshot paths | Offline regressions and source-derived snapshot fixture PASS; Python AST 10/10; ShellCheck/Bash clean | Prior Tcl completeness evidence PASS; no guest or protected acceptance run; fresh Tclsh invocation NOT RUN. |
@@ -153,7 +153,7 @@ The baseline did not check the result of `wl_shm_create_pool()` before passing i
 
 The correction checks for a null pool, unmaps the buffer, closes the descriptor, and returns failure.
 
-**Verification:** Strict C17 GCC compilation with generated protocol bindings PASS. A deterministic Wayland allocation-failure regression seam was not available, so runtime fault injection is NOT RUN.
+**Verification:** `tests/protocol-probe-shm-pool-failure-test.c` forces the production `attach_buffer()` pool-creation call to fail, then checks error propagation, no buffer/state publication, descriptor count, and removal of its mmap from `/proc/self/maps`. GCC and Clang builds/tests PASS; ASan+UBSan+LSan PASS. The test injects the creation failure without starting a Wayland server; graphical runtime remains NOT RUN. Commit `7041c91`.
 
 ### P2 — Late transient-parent workspace assignment
 
@@ -227,7 +227,7 @@ The serial control loop was a confirmed availability defect. Before the fix, thr
 
 ### Branch integration decisions
 
-The integration worktree is `/var/tmp/seyrix-linux-settings-integration`, detached at `7757500899c9b60a8f18197c2256443efe3b427a`. Its source base is `c3b1eeb886cb0caf79da6b51015b3fe986590943` (`origin/codex/phase2d3b5-system-settings`), with common base `d1873c68a29b24e285e58568551b030985ef8b98`. The protected Settings branch was not modified. Applicable audit fixes were cherry-picked/adapted; obsolete old shell-send implementation/test changes were skipped or removed because this branch uses packetized shell IPC and already classifies short sends in the shared packet helper. The worktree remains detached; no merge or push occurred.
+The integration worktree is `/var/tmp/seyrix-linux-settings-integration`, detached at `5fd06c1d65394a5954d2630b6c248df45204d112`. Its source base is `c3b1eeb886cb0caf79da6b51015b3fe986590943` (`origin/codex/phase2d3b5-system-settings`), with common base `d1873c68a29b24e285e58568551b030985ef8b98`. The protected Settings branch was not modified. Applicable audit fixes were cherry-picked/adapted; obsolete old shell-send implementation/test changes were skipped or removed because this branch uses packetized shell IPC and already classifies short sends in the shared packet helper. The worktree remains detached; no merge or push occurred.
 
 ### Retention and acceptance snapshot
 
@@ -237,7 +237,7 @@ Commit `69d66cd` stages acceptance inputs and transitive dependencies from the s
 
 ### Integrated build and test matrix
 
-After the integration tree was built, one GCC/Clang rerun without the staged `LD_LIBRARY_PATH` produced five compositor test loader failures for missing `libliftoff.so.0`. Repeating with the staged library path resolved the environment issue. The final supported-project rerun passes GCC and Clang: compositor 8/8 each, shell 5/5 each, Settings 3/3 each, supervisor 4/4 each. Protocol-probe builds PASS and declare no tests. Supervisor ASan+UBSan+LSan 4/4 and TSan 4/4 also PASS. GCC `-fanalyzer` on `settings-model.c` and `wm-config.c`, and Clang `--analyze` on supervisor `main.c`, are clean.
+After the integration tree was built, one GCC/Clang rerun without the staged `LD_LIBRARY_PATH` produced five compositor test loader failures for missing `libliftoff.so.0`. Repeating with the staged library path resolved the environment issue. The final supported-project rerun passes GCC and Clang: compositor 8/8 each, protocol-probe 1/1, shell 5/5 each, Settings 3/3 each, supervisor 4/4 each. Supervisor ASan+UBSan+LSan 4/4 and TSan 4/4 also PASS. GCC `-fanalyzer` on `settings-model.c` and `wm-config.c`, and Clang `--analyze` on supervisor `main.c`, are clean.
 
 The integrated ShellCheck warning scan and `bash -n` pass. Python AST validation passes for 10 `tests/*.py` files. A fresh `tclsh` validation was NOT RUN because `tclsh` was unavailable on this invocation; prior audit Tcl completeness evidence remains unchanged.
 
@@ -258,7 +258,7 @@ Coverage percentages were not recorded. These bounded runs provide no exhaustive
 
 - **Contract question, not counted as a defect:** whether transient children already assigned to a parent should follow a later parent workspace move is unspecified by current documentation and tests. Pass 2 fixed late `set_parent` assignment only.
 - Settings recovery polling on the newer remote branch requires runtime verification.
-- The protocol-probe null-allocation path lacks deterministic allocator fault injection. The production `seyrix_window_state_attach()` allocation failure now has a direct injected regression, but the enclosing `handle_new_toplevel()` cleanup remains untested under that failure.
+- The production protocol-probe pool-creation and window-state attach allocation failures now have deterministic regressions. The enclosing `handle_new_toplevel()` cleanup, scene creation, partial compositor initialization, and other syscall failures remain untested under injected failure.
 - The intentionally empty root password remains a development workflow. Release builds now require an explicit private policy; no operator policy or actual release ISO exists.
 - Settings control-client head-of-line blocking is confirmed as described above. The correction is committed locally as `0827db5` in the detached integration tree and passes offline tests; it has not been ported to the audit or protected Settings branch. Guest runtime remains NOT RUN.
 
@@ -271,7 +271,7 @@ Coverage percentages were not recorded. These bounded runs provide no exhaustive
 - Audit-branch GCC and Clang compositor suites: 7/7 PASS each; integrated GCC and Clang reruns: 8/8 PASS each, including deterministic window-state allocation failure.
 - Audit-branch ASan+UBSan+LSan and TSan suites: 6/6 PASS each; these were unit suites, not a running compositor.
 - Temporary `c3b1eeb` Settings supervisor source export: full build and 3/3 Meson tests PASS.
-- Final integrated GCC/Clang matrix: compositor 8/8 each, shell 5/5 each, Settings 3/3 each, supervisor 4/4 each; protocol-probe builds PASS and declares no tests.
+- Final integrated GCC/Clang matrix: compositor 8/8 each, protocol-probe 1/1 each, shell 5/5 each, Settings 3/3 each, supervisor 4/4 each.
 - Integrated supervisor ASan+UBSan+LSan 4/4 and TSan 4/4 PASS. Integrated compositor GCC ASan+UBSan: six non-EGL tests PASS with `detect_leaks=1`; new allocation test PASS with `detect_leaks=1`; full 8/8 PASS with leak detection disabled; TSan 8/8 PASS.
 - Full integrated compositor LSan-enabled 7-test run FAIL: LeakSanitizer reports 1,254 bytes from libdbus during the EGL lifecycle setup, with the stack entirely in libdbus/Mesa dependency initialization. This dependency leak remains an observed failure; it is not counted as a Seyrix source leak.
 - One initial integrated GCC/Clang rerun without staged `LD_LIBRARY_PATH` failed five compositor tests at loader startup because `libliftoff.so.0` was unavailable; rerunning with the staged library path passed the full matrix.
@@ -338,7 +338,7 @@ No test result above implies full release acceptance. The current host cannot ve
 - `build/build-iso.sh`, `build/build-phase2a-iso.sh`, `build/build-phase2b-iso.sh`, `build/build-phase2c-iso.sh`
 - `tests/build-profile-policy-regression.sh`, `tests/qemu-run-id-regression.sh`
 - ShellCheck fixes in `tests/qemu-graphics.sh`, `tests/qemu-guest-helper.sh`, `tests/qemu-lock-regression.sh`, and `tests/qemu-uefi.sh`
-- Disposable integration tree only: supervisor pending-client handling, retention validation, snapshot staging/verifier, fuzz targets, and integrated fault regression in commits `0827db5` through `7757500`
+- Disposable integration tree only: supervisor pending-client handling, retention validation, snapshot staging/verifier, fuzz targets, and integrated fault regression in commits `0827db5` through `5fd06c1`
 - `docs/build-guide.md` (adds the Python 3/Arch `python` dependency required by the safe lock wrapper)
 - `audit/ledger.md`
 - `audit/report.md`
@@ -361,6 +361,7 @@ Atomic audit commits:
 - `53c46d1` — fail closed when the QEMU guest run identity is missing or ambiguous; fix ShellCheck warnings.
 - `95ce139` — gate release image generation on an explicit authentication policy.
 - `2757e36` — inject failure in the production window-state allocation path.
+- `7041c91` — inject failure in the production shared-memory pool path.
 
 Disposable integration worktree commits (not merged into the audit or protected Settings branch):
 
@@ -378,12 +379,13 @@ Disposable integration worktree commits (not merged into the audit or protected 
 - `77d9026` — add supervisor path validation, regression, and fuzz harnesses.
 - `c13e033` — add the window-state allocation regression to the integration compositor suite.
 - `7757500` — stub the added shell notification callback needed by that test.
+- `5fd06c1` — add the injected protocol-probe failure test to the integrated tree.
 
 The audit branch has not been merged or pushed. No release or ISO promotion occurred.
 
 ## Remaining technical debt and next steps
 
-1. Continue independent review of integration head `7757500`; keep the worktree detached and the protected Settings branch untouched.
+1. Continue independent review of integration head `5fd06c1`; keep the worktree detached and the protected Settings branch untouched.
 2. Add deterministic compositor allocation/system-call fault injection for shared-memory pool creation, window state attachment, scene creation, partial initialization, fork/exec, descriptors, short reads/writes, EINTR, and disconnection.
 3. Expand sanitizer and fuzz durations/coverage beyond the completed supervisor sanitizer suite and four short parser/path campaigns.
 4. Keep source-derived snapshot fixture evidence in the disposable tree; do not invoke the protected launcher or use the candidate for test fixtures.
