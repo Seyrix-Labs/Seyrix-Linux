@@ -164,16 +164,16 @@ ovmf_vars="$run_dir/OVMF_VARS.fd"
 cp "$ovmf_vars_template" "$ovmf_vars"
 
 qemu_args=(
-  -machine q35,accel=tcg
+  -machine 'q35,accel=tcg'
   -cpu qemu64
   -smp 2
   -m 4G
   -drive "if=pflash,format=raw,readonly=on,file=${ovmf_code}"
   -drive "if=pflash,format=raw,file=${ovmf_vars}"
   -cdrom "$iso_path"
-  -boot order=d,menu=off
-  -netdev user,id=net0
-  -device virtio-net-pci,netdev=net0
+  -boot 'order=d,menu=off'
+  -netdev 'user,id=net0'
+  -device 'virtio-net-pci,netdev=net0'
   -display none
   -serial stdio
   -monitor none

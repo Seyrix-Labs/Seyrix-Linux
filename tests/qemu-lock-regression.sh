@@ -11,8 +11,8 @@ fail() {
 }
 
 expect_timeout_rejected() {
-	local label="$1" timeout_value="$2" status
-	shift 2
+	local label="$1" status
+	shift
 	set +e
 	"$@"
 	status=$?
@@ -76,11 +76,11 @@ python3 "$script_dir/qemu-lock-open.py" "$fixture_root/created/lock" 0 -- true |
 	fail "new lock directory does not have mode 0700"
 
 for invalid_timeout in 3601 9999999999999999999999999999999999999999; do
-	expect_timeout_rejected "shell rejected timeout $invalid_timeout" "$invalid_timeout" \
+	expect_timeout_rejected "shell rejected timeout $invalid_timeout" \
 		env SEYRIX_QEMU_LOCK_TIMEOUT_SEC="$invalid_timeout" \
 			SEYRIX_QEMU_LOCK_FILE="$fixture_root/invalid-lock" \
 			bash "$script_dir/qemu-lock.sh" -- true
-	expect_timeout_rejected "Python helper rejected timeout $invalid_timeout" "$invalid_timeout" \
+	expect_timeout_rejected "Python helper rejected timeout $invalid_timeout" \
 		python3 "$script_dir/qemu-lock-open.py" "$fixture_root/invalid-lock" \
 			"$invalid_timeout" -- true
 done
