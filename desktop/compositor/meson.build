@@ -144,3 +144,19 @@ popup_cleanup_test = executable(
   dependencies: [wlroots, wayland_server, xkbcommon],
 )
 test('compositor popup cleanup', popup_cleanup_test)
+
+window_state_allocation_test = executable(
+  'compositor-window-state-allocation-test',
+  files(
+    '../../tests/compositor-window-state-allocation-test.c',
+    'src/window-state.c',
+  ),
+  include_directories: 'src',
+  c_args: ['-DWLR_USE_UNSTABLE', '-ffunction-sections'],
+  link_args: [
+    '-Wl,--gc-sections',
+    '-Wl,--wrap=calloc',
+  ],
+  dependencies: [wlroots, wayland_server, xkbcommon, pixman],
+)
+test('compositor window-state allocation failure', window_state_allocation_test)
