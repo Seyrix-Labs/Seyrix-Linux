@@ -61,6 +61,28 @@ else
 	record_check build-qemu-lock-serialization 1
 fi
 
+unsafe_lock_root="$fixture_root/unsafe-lock-root"
+mkdir -m 700 "$unsafe_lock_root"
+lock_target="$fixture_root/lock-target"
+printf 'keep-me\n' > "$lock_target"
+ln -s "$lock_target" "$unsafe_lock_root/.retention.lock"
+saved_artifact_root="$SEYRIX_ARTIFACT_ROOT"
+SEYRIX_ARTIFACT_ROOT="$unsafe_lock_root"
+if seyrix_retention_acquire_lock >/dev/null 2>&1 ||
+		[[ "$(<"$lock_target")" != keep-me ]]; then
+	record_check retention-lock-rejects-symlink-without-truncation 0
+else
+	record_check retention-lock-rejects-symlink-without-truncation 1
+fi
+rm -f -- "$unsafe_lock_root/.retention.lock"
+chmod 777 "$unsafe_lock_root"
+if seyrix_retention_acquire_lock >/dev/null 2>&1; then
+	record_check retention-lock-rejects-writable-artifact-root 0
+else
+	record_check retention-lock-rejects-writable-artifact-root 1
+fi
+SEYRIX_ARTIFACT_ROOT="$saved_artifact_root"
+
 saved_max_bytes="$SEYRIX_RETENTION_MAX_BYTES"
 SEYRIX_RETENTION_MAX_BYTES=1
 if seyrix_retention_preflight 1 "$fixture_root/budget-reject" >/dev/null 2>&1; then

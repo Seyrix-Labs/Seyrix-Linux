@@ -61,10 +61,17 @@ seyrix_retention_init() {
 }
 
 seyrix_retention_safe_path() {
-	local resolved="$1" existing git_root storage_source
+	local resolved="$1" existing git_root storage_source mount_root drive
 	resolved="$(realpath -m -- "$resolved")" || return 1
 	[[ "$resolved" != / && "$resolved" != "$SEYRIX_RETENTION_REPO_ROOT" &&
 		"$resolved" != "$SEYRIX_RETENTION_REPO_ROOT/"* ]] || return 1
+	if [[ "$resolved" =~ ^/mnt/[A-Za-z](/|$) ]]; then
+		drive="${resolved#/mnt/}"
+		drive="${drive%%/*}"
+		mount_root="/mnt/$drive"
+		[[ -d "$mount_root" ]] &&
+			findmnt -n -o SOURCE --mountpoint "$mount_root" >/dev/null 2>&1 || return 1
+	fi
 	existing="$resolved"
 	while [[ ! -e "$existing" && "$existing" != / ]]; do
 		existing="$(dirname -- "$existing")"
@@ -97,16 +104,37 @@ seyrix_retention_is_child() {
 
 seyrix_retention_acquire_lock() {
 	local lock_path="$SEYRIX_ARTIFACT_ROOT/.retention.lock"
+	local root_mode root_owner path_info fd_info
 	command -v flock >/dev/null 2>&1 || {
 		seyrix_retention_error "flock is required (util-linux)."
 		return 2
 	}
+	if [[ -L "$SEYRIX_ARTIFACT_ROOT" || ! -d "$SEYRIX_ARTIFACT_ROOT" ]]; then
+		seyrix_retention_error "refusing an unsafe artifact root for lock creation: $SEYRIX_ARTIFACT_ROOT"
+		return 2
+	fi
+	root_owner="$(stat -c '%u' -- "$SEYRIX_ARTIFACT_ROOT")" || return 2
+	root_mode="$(stat -c '%a' -- "$SEYRIX_ARTIFACT_ROOT")" || return 2
+	if [[ "$root_owner" != "$EUID" ]] || (( (8#$root_mode & 022) != 0 )); then
+		seyrix_retention_error "artifact root must be owned by the caller and not group/world writable: $SEYRIX_ARTIFACT_ROOT"
+		return 2
+	fi
 	if [[ -L "$lock_path" ]] ||
 		{ [[ -e "$lock_path" ]] && [[ "$(stat -c '%h' -- "$lock_path")" != 1 ]]; }; then
 		seyrix_retention_error "refusing a linked retention lock file: $lock_path"
 		return 2
 	fi
-	exec {SEYRIX_RETENTION_LOCK_FD}>"$lock_path"
+	exec {SEYRIX_RETENTION_LOCK_FD}>>"$lock_path"
+	path_info="$(stat -c '%u:%h:%d:%i' -- "$lock_path" 2>/dev/null)" || path_info=''
+	fd_info="$(stat -Lc '%u:%h:%d:%i' -- "/proc/$$/fd/$SEYRIX_RETENTION_LOCK_FD" 2>/dev/null)" || fd_info=''
+	if [[ -L "$lock_path" || -z "$path_info" || "$path_info" != "$fd_info" ||
+			! -f "$lock_path" || ! -f "/proc/$$/fd/$SEYRIX_RETENTION_LOCK_FD" ||
+			"${path_info%%:*}" != "$EUID" ||
+			"$(cut -d: -f2 <<< "$path_info")" != 1 ]]; then
+		seyrix_retention_error "refusing a replaced or unsafe retention lock file: $lock_path"
+		exec {SEYRIX_RETENTION_LOCK_FD}>&-
+		return 2
+	fi
 	if ! flock -n "$SEYRIX_RETENTION_LOCK_FD"; then
 		seyrix_retention_error "another Seyrix build or QEMU run is active."
 		exec {SEYRIX_RETENTION_LOCK_FD}>&-
@@ -270,7 +298,8 @@ seyrix_retention_find_build_root() {
 
 seyrix_retention_write_summary() {
 	local run_dir="$1" iso_path="$2" summary_dir="$SEYRIX_ARTIFACT_ROOT/history"
-	local summary_tmp summary_path="$summary_dir/$(basename -- "$run_dir").summary"
+	local summary_tmp summary_path
+	summary_path="$summary_dir/$(basename -- "$run_dir").summary"
 	[[ -d "$run_dir" && ! -L "$run_dir" && -f "$run_dir/run-result.txt" &&
 		! -L "$run_dir/run-result.txt" && -f "$iso_path" && ! -L "$iso_path" ]] || {
 		seyrix_retention_error "refusing to summarize missing, linked, or non-regular run evidence."
@@ -440,8 +469,8 @@ seyrix_retention_finish_headless_run() {
 		return 0
 	fi
 	seyrix_retention_ensure_internal_dir history || return 1
-	local summary_path="$history_dir/$(basename -- "$run_root").summary"
-	local summary_tmp
+	local summary_path summary_tmp
+	summary_path="$history_dir/$(basename -- "$run_root").summary"
 	[[ ! -L "$summary_path" && ( ! -e "$summary_path" || -f "$summary_path" ) ]] || {
 		seyrix_retention_error "refusing to replace a non-regular summary path: $summary_path"
 		return 1
