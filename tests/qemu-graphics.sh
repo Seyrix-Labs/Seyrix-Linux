@@ -311,16 +311,16 @@ qemu_args+=(
   -boot 'order=d,menu=off'
   -device "$vga_device"
   -device qemu-xhci
-  -device virtio-serial-pci,id=seyrix_control_bus,max_ports=2
-  -chardev pty,id=seyrix_user_console
-  -device virtserialport,bus=seyrix_control_bus.0,chardev=seyrix_user_console,name=org.seyrix.qemu-control,nr=1
+  -device 'virtio-serial-pci,id=seyrix_control_bus,max_ports=2'
+  -chardev 'pty,id=seyrix_user_console'
+  -device 'virtserialport,bus=seyrix_control_bus.0,chardev=seyrix_user_console,name=org.seyrix.qemu-control,nr=1'
   -device usb-kbd
   -device usb-tablet
   -netdev 'user,id=net0'
   -device 'virtio-net-pci,netdev=net0'
   -display 'gtk,gl=off,show-cursor=on'
-  -chardev file,id=seyrix_console,path=${run_dir}/serial.log
-  -device isa-serial,id=seyrix_uart0,chardev=seyrix_console
+  -chardev "file,id=seyrix_console,path=${run_dir}/serial.log"
+  -device 'isa-serial,id=seyrix_uart0,chardev=seyrix_console'
   -qmp "tcp:127.0.0.1:${monitor_port},server=on,wait=off"
   -no-reboot
 )

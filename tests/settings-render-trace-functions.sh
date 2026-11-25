@@ -128,7 +128,7 @@ _settings_trace_first_event_ns_after() {
 settings_trace_render_sequence_gate() {
   local client_lines=$1 surface_lines=$2 scene_lines=$3 present_lines=$4
   local pid=$5 surface_id=$6 surface_seq=$7 selection_ns=$8
-  local line ns attach_ns= damage_ns= commit_ns= surface_ns scene_ns present_ns
+  local line ns attach_ns='' damage_ns='' commit_ns='' surface_ns scene_ns present_ns
   [[ "$pid" =~ ^[0-9]+$ && "$surface_id" =~ ^[0-9]+$ &&
     "$surface_seq" =~ ^[0-9]+$ && "$selection_ns" =~ ^[0-9]+$ ]] || return 1
 

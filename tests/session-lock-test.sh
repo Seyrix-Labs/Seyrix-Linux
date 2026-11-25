@@ -29,7 +29,7 @@ flock --nonblock --conflict-exit-code 75 --close "$lock_file" \
 child_pid=$!
 
 locked=false
-for attempt in {1..100}; do
+for _ in {1..100}; do
 	if [[ -f "$started_file" ]]; then
 		if [[ "$(<"$started_file")" != ready ]]; then
 			echo "flock passed its lock descriptor to the command child" >&2

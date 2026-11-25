@@ -20,7 +20,6 @@ fail() {
 runtime_dir="${SEYRIX_QEMU_RUNTIME_DIR:-/run/user/1000}"
 compositor_log="${SEYRIX_QEMU_COMPOSITOR_LOG:-/tmp/seyrix-compositor.log}"
 geometry_log="$compositor_log"
-evdev_log="${SEYRIX_QEMU_EVDEV_LOG:-/tmp/seyrix-evtest-mouse.log}"
 wayland_display="$(sed -n 's/.*WAYLAND_DISPLAY=\([^ ]*\).*/\1/p' "$compositor_log" | head -n 1)"
 [[ -n "$wayland_display" ]] || fail "wayland-display-unavailable"
 
@@ -1239,7 +1238,7 @@ settings_recovery_baseline() {
     state_saved_marker="$(grep -F "SEYRIX_SETTINGS event=state-saved pid=$pid " "$compositor_log" 2>/dev/null | tail -n 1 || true)"
     state_saved_original_marker="$state_saved_marker"
     saved_category="$(settings_category_id "$(field "$state_saved_marker" category || true)" 2>/dev/null || echo unknown)"
-    state_evidence=state-saved
+    state_evidence='state-saved'
     if [[ "$saved_category" != "$category" ||
           "$(field "$state_saved_marker" width || true)" != "$width" ||
           "$(field "$state_saved_marker" height || true)" != "$height" ||

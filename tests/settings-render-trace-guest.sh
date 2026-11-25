@@ -11,7 +11,6 @@ launcher=${SEYRIX_SETTINGS_TRACE_LAUNCHER:-/usr/bin/seyrix-session-supervisor}
 desktop=${SEYRIX_SETTINGS_DESKTOP_ENTRY:-/usr/share/applications/seyrix-settings.desktop}
 keyboard_log=${SEYRIX_SETTINGS_KEYBOARD_LOG:-/tmp/seyrix-settings-evtest-keyboard.log}
 mouse_log=${SEYRIX_SETTINGS_MOUSE_LOG:-/tmp/seyrix-evtest-mouse.log}
-launcher_log=${SEYRIX_SETTINGS_LAUNCHER_LOG:-/tmp/seyrix-settings-trace-launcher.log}
 page_before_file=${SEYRIX_SETTINGS_PAGE_BEFORE_FILE:-/tmp/seyrix-settings-page-before}
 trace_lines_before_file=${SEYRIX_SETTINGS_TRACE_LINES_BEFORE_FILE:-/tmp/seyrix-settings-trace-lines-before}
 surface_before_file=${SEYRIX_SETTINGS_SURFACE_BEFORE_FILE:-/tmp/seyrix-settings-surface-commits-before}
@@ -64,7 +63,7 @@ launch_trace() {
   fi
 
   trace_pid=
-  for n in $(seq 1 90); do
+  for _ in $(seq 1 90); do
     active_pid=$(pgrep -u 1000 -x seyrix-settings | head -n 1 || true)
     trace_pid=$(settings_trace_initial_appearance_pid "$trace" "$active_pid" 2>/dev/null || true)
     mapped=$(grep -F "Window mapped: pid=$active_pid " "$compositor" | grep -c 'app_id=org.seyrix.settings' || true)
@@ -138,7 +137,7 @@ launch_trace() {
   fi
 
   endpoint_ss=
-  for n in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     endpoint_ss=$(ss -xapn 2>/dev/null | grep -E '^[[:space:]]*u_seq[[:space:]]+ESTAB[[:space:]]' | grep -F "pid=$trace_pid," || true)
     [[ -n "$endpoint_ss" ]] && break
     sleep 0.25
