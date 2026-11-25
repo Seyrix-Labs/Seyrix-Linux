@@ -47,6 +47,7 @@ struct probe {
 	struct wl_registry *registry;
 	struct wl_compositor *compositor;
 	struct wl_shm *shm;
+	struct wl_shm_pool *(*create_shm_pool)(struct wl_shm *, int32_t, int32_t);
 	struct xdg_wm_base *wm_base;
 	struct wl_seat *seat;
 	struct wl_pointer *pointer;
@@ -263,7 +264,8 @@ static bool attach_buffer(struct probe_surface *target, int width, int height) {
 		}
 	}
 
-	struct wl_shm_pool *pool = wl_shm_create_pool(probe->shm, fd, (int32_t)size);
+	struct wl_shm_pool *pool = probe->create_shm_pool(
+		probe->shm, fd, (int32_t)size);
 	if (pool == NULL) {
 		munmap(mapping, size);
 		close(fd);
@@ -1102,6 +1104,7 @@ static void prepare_identity(struct probe *probe) {
 
 int main(int argc, char **argv) {
 	struct probe probe = {0};
+	probe.create_shm_pool = wl_shm_create_pool;
 	const char *log_path = getenv("SEYRIX_PROBE_LOG");
 	if (log_path == NULL) log_path = "/tmp/seyrix-protocol-probe.log";
 	for (int i = 1; i < argc; i++) {
