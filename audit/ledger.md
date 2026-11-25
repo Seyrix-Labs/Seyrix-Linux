@@ -1,6 +1,6 @@
 # Comprehensive Audit Ledger
 
-**Status:** INCOMPLETE — Pass 3 integrated the newer Settings source in a detached disposable tree, fixed supervisor IPC head-of-line blocking, hardened retention and snapshot staging, resolved the ShellCheck findings, and added fail-closed release image policy. Offline builds, unit suites, two production allocation-failure paths, and four sanitizer-enabled fuzz targets pass. Full compositor lifecycle/syscall fault injection, QEMU/ISO runtime verification, and protected acceptance remain NOT RUN.
+**Status:** INCOMPLETE — Pass 4 extends compositor `handle_new_toplevel()` fault injection, fixes a missing xdg close request, reproduces and attributes the 1,254-byte EGL-path leak, runs all four parser fuzz targets for 601 seconds each with coverage, and verifies supervisor saturation recovery and snapshot wrapper integrity in the detached integration tree. Offline matrices and focused regressions mostly PASS. Two early partial-server-init failure points are covered; later init ordinals and broad syscall injection remain NOT RUN. Runtime verification, ISO generation, and protected acceptance remain NOT RUN. The app TSan shell subset has an observed 3/5 FAIL in external-library internals.
 
 ## Baseline and isolation
 
@@ -36,9 +36,9 @@ Host: Linux x86_64, user `quake` (UID 1000), 2026-11-24. At the start of Pass 2,
 | ShellCheck | NOT RUN (tool absent) | PASS; ShellCheck 0.11.0 warning-level scan is clean after correcting all eight sites (SC2054 ×4, SC2155 ×1, SC2034 ×3) |
 | QEMU guest run identity | NOT RUN | PASS; missing and ambiguous marker fixtures both fail before probe launch |
 | Build profile policy | NOT RUN | PASS; development fixture preserved; valid release fixture applied hashed root credentials; absent/invalid policy rejected by all four audit-branch builders before build-root creation |
-| Integrated Settings source | NOT RUN | PASS; detached integration tree at `5fd06c11d055dbdf3c2bb4cb1905cae729f57da3`; GCC and Clang: compositor 8/8, protocol-probe 1/1, shell 5/5, Settings 3/3, supervisor 4/4 |
-| Integrated sanitizers | NOT RUN | PASS; supervisor ASan+UBSan+LSan 4/4 and TSan 4/4; broader app sanitizer matrix remains incomplete |
-| Integrated compositor sanitizers | NOT RUN | GCC ASan+UBSan: 6 non-EGL tests PASS with leak detection; full 8/8 PASS with leak detection disabled. New window-state allocation test PASS with leak detection enabled. GCC TSan: 8/8 PASS. Full EGL LSan-enabled run FAILs on a 1,254-byte libdbus/Mesa initialization leak; stack is entirely dependency code. |
+| Integrated Settings source | NOT RUN | PASS; detached integration tree started at `5fd06c11d055dbdf3c2bb4cb1905cae729f57da3` and now ends at `e2e9308fbd378a736c876d784ebb6b641c3adab0`; GCC and Clang: compositor 8/8, protocol-probe 1/1, shell 5/5, Settings 3/3, supervisor 4/4 |
+| Integrated sanitizers | NOT RUN | PASS with noted FAIL; supervisor ASan+UBSan+LSan 4/4 and TSan 4/4; app ASan+UBSan+LSan probe 1/1, shell 5/5, Settings 3/3; app TSan probe 1/1 and Settings 3/3 PASS, shell 3/5 FAIL in external library internals |
+| Integrated compositor sanitizers | NOT RUN | Historical Pass 3 figures are retained above. Pass 4 audit compositor ASan+UBSan+LSan and TSan each PASS 9/9; direct EGL LSan exits 1 with 1,254 bytes allocated through NVIDIA EGL/libdbus. |
 | Settings stalled-peer availability | NOT RUN | PASS after correction; baseline: 3 peers caused 2.903 s PING, 8 peers hit 1.015 s client timeout; integrated correction: 0.001 s queued PING in each of 3 measurements; malformed/delayed valid/STOP-during-probe/session-auth cases PASS |
 | Acceptance snapshot staging | NOT RUN | PASS on disposable fixture; stale helper, missing dependency, altered hash, symlink escape, and wrong artifact root negatives rejected |
 | Retention lock and artifact path | NOT RUN | PASS; nontruncating open, inode/owner/link checks, and rejection of non-mounted `/mnt/c` path covered by retention regression (17 checks) |
@@ -60,9 +60,10 @@ An exploratory direct compile without `-D_POSIX_C_SOURCE=200809L` reported `mkdt
 | AUD-INFRA-001 | P2 | QEMU lock timeout handling | Bash arithmetic overflow allowed extremely long digit strings in `SEYRIX_QEMU_LOCK_TIMEOUT_SEC` to wrap below zero and pass the nominal 0–3600 check, permitting an effectively unbounded wait. | Shell parsing now strips leading zeroes and bounds digit count before arithmetic; Python validates its timeout input and range independently. Regression rejects `3601` and a huge value at both entry points, accepts `0008`, and checks owner validation. Targeted lock regression PASS. |
 | AUD-COR-001 | P2 | Wayland protocol probe | `wl_shm_create_pool()` result was not checked before passing it to `wl_shm_pool_create_buffer()`; allocation/proxy failure could lead to a null dereference and leave the mapped region/fd open. | Added null check and releases mapping/fd in `desktop/protocol-probe/src/probe.c`. Deterministic injection now exercises the production `attach_buffer()` failure path and verifies fd/mmap cleanup; GCC/Clang and ASan+UBSan+LSan tests PASS. Commit `7041c91`. |
 | AUD-COR-002 | P2 | Compositor transient workspace assignment | `handle_new_toplevel` assigns a new child to the active workspace before the client sends the separate `xdg_toplevel.set_parent` request. The compositor had no `set_parent` listener, so a child created before parenting remained detached from its parent's workspace. A new regression constructs the request order and failed before the fix. | Added a `set_parent` listener and workspace rehome logic in `desktop/compositor/src/workspace.c`; the test now passes. Red/green test evidence recorded. Commits `278221d` (test), `e3c0f6a` (fix). Parent movement after an already-established relationship remains an open contract question, not a counted defect. |
-| AUD-COR-003 | P2 | Compositor scene/resource lifetime | If `seyrix_window_state_attach()` allocation failed, `handle_new_toplevel` destroyed the scene and freed its window while `xdg_toplevel->base->data` still referenced the freed surface tree and `scene_tree->node.data` still referenced the freed window. | Added `seyrix_window_clear_scene_refs()` and use it before scene destruction on this path and normal teardown. Focused ownership regression plus a deterministic failure of the production attach allocation now pass; the enclosing `handle_new_toplevel()` cleanup is not yet driven under injected failure. Commits `058433b` and `2757e36`. |
+| AUD-COR-003 | P2 | Compositor scene/resource lifetime | If `seyrix_window_state_attach()` allocation failed, `handle_new_toplevel` destroyed the scene and freed its window while `xdg_toplevel->base->data` still referenced the freed surface tree and `scene_tree->node.data` still referenced the freed window. | Added `seyrix_window_clear_scene_refs()` and use it before scene destruction on this path and normal teardown. Focused ownership regression passed in Pass 3. Pass 4 additionally drives the production attach allocation failure through `handle_new_toplevel()`; see AUD-COR-006. Commits `058433b`, `2757e36`, and `b92ee22`. |
 | AUD-COR-004 | P2 | Panel status/workspace-selection send handling | Both compositor `send_workspace()` and desktop-shell `send_workspace_selection()` checked `errno` after any non-full send, including a positive short send, so stale `EAGAIN` could incorrectly classify an incomplete send as retryable success. Clang static analysis reported the unchecked `errno` read. | Both endpoints now use `desktop/common/socket-send.h`; would-block classification requires a negative send result. The shared policy test covers short-send plus stale error values. Clang analysis of both client paths is clean. Commits `b351daf` (test), `3b399de` (compositor fix), `7056ec3` (shared policy and desktop-shell fix). |
 | AUD-COR-005 | P2 | Compositor partial-initialization cleanup | `seyrix_server_finish()` unconditionally called `seyrix_popup_finish()`, but `server->popups` is initialized only by `seyrix_popup_init()`. A new cleanup regression reproduced a SIGSEGV when finish ran on a zero-initialized server after partial/failed initialization. | `seyrix_popup_finish()` now guards a null server and uninitialized list pointers. The regression is `tests/compositor-popup-cleanup-test.c`; it reproduced the crash before the fix. Commits `45c3b8a` (regression), `590efd8` (fix). Native GCC, Clang, ASan+UBSan+LSan, and TSan compositor suites each passed 6/6 after the fix; runtime integration remains NOT RUN. |
+| AUD-COR-006 | P2 | Compositor xdg toplevel lifecycle | `handle_new_toplevel()` cleaned its scene/workspace objects and freed the window after `wlr_scene_xdg_surface_create()` returned null but omitted the client close request. | The handler now sends `xdg_toplevel.close`. The deterministic production-path test also injects window allocation, workspace attachment, scene-tree, xdg scene, and the actual second `calloc` inside `seyrix_window_state_attach()` failures, then verifies listener/workspace cleanup, scene references/destruction, fd baseline, close signal, and free-once ownership. GCC, Clang, ASan+UBSan+LSan, and TSan compositor suites each PASS 9/9. Commits `2d2b048` and `b92ee22`. |
 | AUD-INFRA-002 | P2 | QEMU guest acceptance identity | `resize_start()` declared `app_id` with `local app_id="...$(test_run_id)..."`. Bash `local` returned success even when `test_run_id` failed in the command substitution, so an absent or ambiguous marker could be masked and the probe launched without the run-scoped identity. | Split declaration from assignment and explicitly return on identity lookup failure. Added `tests/qemu-run-id-regression.sh`; missing and ambiguous marker fixtures both PASS and verify the `nohup` probe stub was never invoked. Commit `53c46d1`. |
 | AUD-SEC-003 | P1 | ISO build authentication profile | Existing builders copied the same development Archiso root configuration, including an empty root password, with no profile gate. A release invocation could therefore create an image with passwordless local root access. | Added `build/build-profile.sh` and called it from all four ISO builders in this branch. Development mode verifies and preserves the documented root-console behavior. Release mode requires a private caller-owned policy with a crypt-format root hash and explicit `development_credentials=none` / `authentication_bypasses=none`, applies the hash to the staged shadow file, and replaces the development MOTD. `tests/build-profile-policy-regression.sh` PASSes positive development/release fixtures and rejects absent, malformed, duplicate, symlinked, or non-private policies and all four builders before build-root creation. Commit `95ce139`. |
 
@@ -106,12 +107,69 @@ Clang libFuzzer with ASan/UBSan and `ASAN_OPTIONS=detect_leaks=1` ran the four p
 
 Coverage percentages were not captured. No reproducible crashing input was produced; these bounded runs are not exhaustive fuzz assurance.
 
+## Pass 4 results
+
+### Findings and fault injection
+
+**AUD-COR-006 (P2): `handle_new_toplevel()` omitted `xdg_toplevel.close` when `wlr_scene_xdg_surface_create()` failed.** The failure path cleaned its scene/workspace objects and freed the window, but did not notify the client. The handler now sends close. `tests/compositor-toplevel-lifecycle-failure-test.c` drives actual handler branches for window allocation, workspace attachment, scene-tree creation, xdg scene creation, and state attach failure. The state-attach branch links production `window-state.c` and fails its second `calloc`, after the window allocation. It checks close count, workspace/listener cleanup, scene references/destruction, descriptor baseline, and exactly-once free behavior. The focused `compositor-window-state-allocation-test` remains as a lower-level regression.
+
+`tests/compositor-partial-server-init-test.c` additionally injects `wl_display_create()` failure and backend-autocreate failure after display creation, then calls production `seyrix_server_finish()`. It checks that partial state is cleared, children remain empty, all nine cleanup hooks run, and descriptors return to baseline. This covers only the early display/backend failure points; failures at later server initialization stages and listener-registration ordinal coverage remain outstanding.
+
+**Supervisor queue recovery:** the detached integration test fills 32 pending slots, confirms overflow is rejected, waits for expiry and descriptor count recovery, then confirms a legitimate PING succeeds. This establishes recovery after one full-queue event; sustained-flood resistance was not established.
+
+### Pass 4 offline regression matrix
+
+| Area | Command/configuration | Result and evidence |
+| --- | --- | --- |
+| Audit compositor | GCC and Clang Meson setup/build/test in `/var/tmp/seyrix-pass4-build-audit` | PASS; 9/9 per compiler (including lifecycle and partial-init injection). Exact toolchain: GCC 16.2.1, Clang 23.1.5, Meson 1.12.1, wlroots 0.20.2. |
+| Audit compositor sanitizers | GCC Meson `-Db_sanitize=address,undefined`, `ASAN_OPTIONS=detect_leaks=1`; separate `-Db_sanitize=thread` | PASS; 9/9 for ASan+UBSan+LSan and 9/9 TSan; logs in `/var/tmp/seyrix-pass4-sanitizers-audit`. |
+| Integration projects | GCC and Clang Meson setup/build/test for compositor, protocol-probe, shell, settings, session-supervisor | PASS; compositor 8/8, probe 1/1, shell 5/5, Settings 3/3, supervisor 4/4 per compiler. Logs in `/var/tmp/seyrix-pass4-build-integration`. |
+| Supervisor sanitizers | GCC Meson `-Db_sanitize=address,undefined` and `-Db_sanitize=thread`; LSan enabled | PASS; 4/4 each; full queue recovery regression runs in both suites. Logs in `/var/tmp/seyrix-pass4-sanitizers-supervisor`. |
+| Static analysis | GCC `-fanalyzer` on `wm-config.c`, `settings-model.c`; Clang `--analyze` on compositor window/workspace/window-state/main, supervisor main, Settings model | PASS exit 0. Two known dead-store warnings in `geometry.h` lines 123 and 128; no new defect. Logs in `/var/tmp/seyrix-pass4-static-analysis`. |
+| Policy, harness, retention, snapshot | ShellCheck `-S warning -x`; `bash -n`; six offline regression scripts; Python AST for 10 files; Tcl completeness for four files | PASS; snapshot tamper negative rejects altered executable wrapper; retention 17 checks. Logs in `/var/tmp/seyrix-pass4-regressions` and `/var/tmp/seyrix-pass4-regressions-audit`. |
+| EGL lifecycle leak | Direct ASan+UBSan lifecycle binary with `ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:fast_unwind_on_malloc=0`, `LIBGL_ALWAYS_SOFTWARE=1`, `WLR_RENDERER_ALLOW_SOFTWARE=1` | FAIL at process exit with 1,254 bytes in three libdbus allocations; renderer teardown itself completes. Stack: `/var/tmp/seyrix-egl-leak-investigation-20261125/seyrix-egl-lifecycle-lsan.log`. |
+| Runtime/ISO/acceptance | QEMU, ISO generation, protected acceptance | NOT RUN. No ISO or protected evidence was modified. |
+
+### EGL attribution
+
+The 1,254-byte leak is reproduced by the EGL lifecycle test, which performs five wlroots GLES2 renderer teardown cycles and explicitly calls `eglTerminate()` when `EGL_KHR_display_reference` is absent. LSan reports 184 bytes direct, 982 bytes indirect, and 88 bytes indirect. Allocation stacks are libdbus message/pending-call code, reached through unsymbolized proprietary EGL frames, `libEGL_nvidia.so.0`, and wlroots EGL creation. Runtime EGL vendor is NVIDIA; the driver-side owner function remains uncertain due to missing driver symbols. Versions: Mesa 1:26.3.1-3, D-Bus 1.16.4-1, nvidia-utils 620.73.04-1, libglvnd 1.7.0-3, wlroots 0.20.2, GCC 16.2.1. A forced-Mesa surfaceless init/terminate/thread-release control and standalone D-Bus connection/close/unref/shutdown control are clean. A Mesa GBM control failed EGL initialization with a separate 112-byte unknown-module leak and is excluded from attribution. No suppression or exception was introduced. The evidence points to dependency initialization, but the exact proprietary driver owner is not resolved.
+
+### Fuzz results
+
+Clang libFuzzer 23.1.5, ASan+UBSan, `ASAN_OPTIONS=detect_leaks=1`, coverage instrumentation; valid seed plus two malformed seeds per target; separate persistent corpus/output per target; `-max_total_time=600 -timeout=2 -rss_limit_mb=4096 -print_final_stats=1`.
+
+| Target | Runtime | Executions | Corpus files | New units | Line / branch coverage |
+| --- | ---: | ---: | ---: | ---: | --- |
+| shell-ipc | 601 s | 841,755,508 | 3 → 26 | 38 | shell IPC header 80.60% / 92.86% |
+| settings-snapshot | 601 s | 334,073,593 | 3 → 139 | 667 | settings IPC 52.11% / 85.00%; model 95.19% / 94.78% |
+| wm-config | 601 s | 88,044,236 | 3 → 149 | 1,151 | wm-config 43.91% / 43.73% |
+| supervisor-path | 601 s | 231,416,802 | 3 → 61 | 784 | path policy 86.67% / 85.71% |
+
+No unique crash artifact was produced. Coverage/profile/log/corpus data is preserved in `/var/tmp/seyrix-pass4-fuzz-20261125`. These harnesses do not exercise file-backed WM config discovery/load/save, supervisor control scheduling, or broader process/system calls; line and branch percentages show substantial uncovered production regions.
+
+### Integration inventory and strategy
+
+Integration base: protected Settings `c3b1eeb886cb0caf79da6b51015b3fe986590943`; common base `d1873c68a29b24e285e58568551b030985ef8b98`; starting Pass 3 detached head `5fd06c11d055dbdf3c2bb4cb1905cae729f57da3`; current committed Pass 4 head `e2e9308fbd378a736c876d784ebb6b641c3adab0`. No protected branch modification, merge, or push.
+
+- Applicable audit fixes replayed/adapted: `27aa12a` shared-memory pool failure; `8da6f75` headless wait; `93fc538` QEMU lock; `79ca7ed`/`bf1312b` transient parenting; `3e87d17` scene refs; `fac5258`/`7dacfb0` popup cleanup; `98d5d19` run identity; `e588b49`/`d8f6b2a` release policy.
+- Superseded: audit `b351daf`/`3b399de`/`7056ec3` send policy implementation because the newer branch already uses packetized IPC and classifies short sends; duplicate regression removal `522502d`.
+- Integration-only fixes: `0827db5` nonblocking supervisor queue; `7be2334` retention lock/mount validation; `69d66cd` immutable source-derived snapshot; `77d9026` path validation/fuzz targets; `bcafe93` ShellCheck cleanup; `e098c87` exact launch-wrapper verification; `e2e9308` queue saturation recovery.
+- Integration test/build adaptation: `85d4eee`, `eba8991`, `98e7032`, `c13e033`, `7757500`, and `5fd06c1` preserve modes, test linkage, enum semantics, compositor callback setup, and shared-memory failure coverage.
+
+The local ref `audit/preservation/settings-integration-5fd06c1` now points to `e2e9308fbd378a736c876d784ebb6b641c3adab0`, preserving the complete integration tree by name. Proposed strategy: create a separate future stabilization branch from reviewed integration head; keep `audit/comprehensive-stabilization` and protected `c3b1eeb` distinct.
+
+### Runtime plan and readiness
+
+The reproducible future disposable-image plan is in `audit/report.md` under “Runtime verification plan for a disposable development image.” It calls for BIOS/SeaBIOS and UEFI/OVMF boot, graphical/session startup, Settings navigation and crash recovery, window lifecycle/workspace moves, full supervisor slot recovery, resolution changes, graceful shutdown, and preservation of ISO hash, run ID, serial/QEMU stderr, journal, compositor/supervisor/Settings logs, and screenshots in a unique artifact root. Required packages and the test matrix are listed there.
+
+**Offline stabilization:** partial/incomplete (offline project matrix and focused tests pass; broader fault matrix not finished). **Runtime readiness:** NOT ESTABLISHED (no ISO/QEMU boot or graphical guest run). **Release readiness:** NOT READY (no operator release policy or protected acceptance). Candidate ISO, launcher, historical evidence, and physical storage were untouched.
+
 ## Coverage matrix
 
 | Subsystem | Review status | Verification status | Notes |
 | --- | --- | --- | --- |
-| Compositor startup/shutdown, windows, input, outputs, workspaces, layout/config | Reviewed; four additional lifecycle/workspace/send findings fixed | Partially verified | Audit branch GCC/Clang 7/7; integration GCC/Clang 8/8; production `seyrix_window_state_attach()` allocation failure injected and PASSes; ASan+UBSan 8/8 with LSan disabled; TSan 8/8. Full EGL LSan detects 1,254-byte libdbus/Mesa dependency leak. Full toplevel lifecycle and other allocation/syscall injection NOT RUN. |
-| Desktop shell and protocol probe | Reviewed; shared-memory pool failure injected | Partially verified | GCC/Clang probe builds and 1/1 injected failure regression PASS; ASan+UBSan+LSan PASS; panel send policy regression PASS; graphical runtime NOT RUN. |
+| Compositor startup/shutdown, windows, input, outputs, workspaces, layout/config | Reviewed; four additional lifecycle/workspace/send findings fixed | Partially verified | Audit branch GCC/Clang 9/9; integration GCC/Clang 8/8; actual toplevel failure cleanup and early server-init failure injection PASS; ASan+UBSan+LSan 9/9 and TSan 9/9. Later init ordinals and broad syscall injection remain NOT RUN. Direct EGL LSan detects 1,254-byte libdbus allocation reached through NVIDIA EGL; see Pass 4 attribution. |
+| Desktop shell and protocol probe | Reviewed; shared-memory pool failure injected | Partially verified | GCC/Clang probe builds and 1/1 injected failure regression PASS; ASan+UBSan+LSan 1/1 and TSan 1/1 PASS; panel send policy regression PASS; separate shell app TSan tests 3/5 FAIL with reports in uninstrumented GLib/GObject/Fontconfig/Pango internals; graphical runtime NOT RUN. |
 | Settings supervisor | Cross-branch integration of `c3b1eeb` in detached disposable tree | Offline verified | GCC/Clang 4/4; ASan+UBSan+LSan 4/4; TSan 4/4; stalled peer PING repeated 0.001 s; runtime recovery against guest image NOT RUN. |
 | Build and packaging | Reviewed; audit and integrated builder surfaces gated | Partially verified | GCC/Clang project builds PASS; release-policy fixtures PASS; `mkarchiso` and ISO generation NOT RUN. |
 | QEMU/Expect and snapshot infrastructure | Reviewed and tested with disposable snapshot fixture | Offline verified | Lock, wait, run-ID, retention (17), and source-derived snapshot regressions PASS; ShellCheck/Bash and Python AST PASS; prior Tcl completeness PASS, fresh Tclsh NOT RUN. No QEMU guest campaign. |
@@ -151,6 +209,9 @@ Atomic audit commits:
 - `95ce139` — require an explicit authentication policy before release image generation.
 - `2757e36` — inject failure in the production window-state allocation path.
 - `7041c91` — inject failure in the production shared-memory pool path.
+- `2d2b0487c67efada0ab00655e48bc4d7c5f8de88` — send xdg close on scene failure and test full toplevel cleanup across five failure points.
+- `d004bdeeaf888286da7489b8be6996cf353b58cc` — test display creation and backend-autocreate partial-init failures.
+- `b92ee2201e685627217fe6583594acc37cf6ddcc` — inject the production state allocation failure through `handle_new_toplevel()` and verify complete cleanup.
 
 Disposable integration worktree commits (based on Settings `c3b1eeb`; not merged or pushed):
 
@@ -176,8 +237,8 @@ Codex Security Standard scan completed for baseline `9e81c43` with four findings
 
 ## Resume checklist
 
-1. Continue independent review of integration head `5fd06c1` and ensure the worktree remains detached from the protected Settings branch.
-2. Extend deterministic compositor fault injection from the production window-state attach function to its full toplevel cleanup path, plus pool creation, scene failure, partial init, fork/exec, invalid fd, short read/write, EINTR, and disconnection.
-3. Expand sanitizer coverage to the full app test matrix; the completed fuzz targets cover only the recorded parser/path surfaces and short time budgets.
+1. Continue independent review of integration head `e2e9308`; preservation ref `audit/preservation/settings-integration-5fd06c1` now points there and ensure the worktree remains detached from the protected Settings branch.
+2. Extend compositor injection to later `seyrix_server_init()` failure ordinals, remaining listener types, fd exhaustion, mmap/shared-memory variants, EINTR/EAGAIN, short reads/writes, and fork/exec. Actual toplevel cleanup and two early partial-init points already have regressions.
+3. Investigate the observed shell-app TSan 3/5 FAIL using the retained external-library stack reports; do not suppress it without evidence. Fuzzing met the 10-minute target for four parser/path surfaces, but file-backed and process/control paths remain uncovered.
 4. Maintain source-derived snapshot checks in the disposable integration tree; do not invoke the protected launcher or alter the protected candidate.
 5. Keep release generation blocked without a valid private policy; no ISO/QEMU runtime campaign or protected acceptance action has been authorized.
