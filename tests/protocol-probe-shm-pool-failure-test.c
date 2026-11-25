@@ -8,8 +8,41 @@
 #include "../desktop/protocol-probe/src/probe.c"
 #undef main
 
-static struct wl_shm_pool *fail_pool_create(struct wl_shm *shm,
-		int32_t fd, int32_t size) {
+enum failure_point {
+	FAIL_NONE,
+	FAIL_MKSTEMP,
+	FAIL_FTRUNCATE,
+	FAIL_MMAP,
+	FAIL_POOL_CREATE,
+};
+
+static enum failure_point failure;
+
+int __real_mkstemp(char *template);
+int __real_ftruncate(int fd, off_t length);
+void *__real_mmap(void *address, size_t length, int protection, int flags,
+		int fd, off_t offset);
+
+int __wrap_mkstemp(char *template) {
+	return failure == FAIL_MKSTEMP ? (errno = EMFILE, -1) : __real_mkstemp(template);
+}
+
+int __wrap_ftruncate(int fd, off_t length) {
+	return failure == FAIL_FTRUNCATE ? (errno = EIO, -1) :
+		__real_ftruncate(fd, length);
+}
+
+void *__wrap_mmap(void *address, size_t length, int protection, int flags,
+		int fd, off_t offset) {
+	if (failure == FAIL_MMAP) {
+		errno = ENOMEM;
+		return MAP_FAILED;
+	}
+	return __real_mmap(address, length, protection, flags, fd, offset);
+}
+
+static struct wl_shm_pool *fail_pool_create(struct wl_shm *shm, int32_t fd,
+		int32_t size) {
 	(void)shm;
 	(void)fd;
 	(void)size;
@@ -43,7 +76,7 @@ static bool has_probe_mapping(void) {
 	return found;
 }
 
-int main(void) {
+static bool check_failure(enum failure_point point) {
 	struct probe probe = {0};
 	probe.shm = (struct wl_shm *)1;
 	probe.create_shm_pool = fail_pool_create;
@@ -53,15 +86,29 @@ int main(void) {
 		.kind = SURFACE_TOPLEVEL,
 	};
 	int descriptors_before = open_fd_count();
-	if (descriptors_before < 0 || attach_buffer(&surface, 4, 4)) {
-		fputs("FAIL: injected wl_shm_create_pool failure was not propagated\n", stderr);
-		return 1;
-	}
-	if (!wl_list_empty(&probe.buffers) || surface.width != 0 || surface.height != 0 ||
+	failure = point;
+	bool attached = attach_buffer(&surface, 4, 4);
+	failure = FAIL_NONE;
+	if (descriptors_before < 0 || attached || !wl_list_empty(&probe.buffers) ||
+			surface.width != 0 || surface.height != 0 ||
 			open_fd_count() != descriptors_before || has_probe_mapping()) {
-		fputs("FAIL: failed shared-memory pool left state or descriptors behind\n", stderr);
-		return 1;
+		fprintf(stderr, "FAIL: injected shared-memory failure %d left state behind\n",
+			point);
+		return false;
 	}
-	puts("PASS: shared-memory pool failure closes fd and releases buffer mapping");
+	return true;
+}
+
+int main(void) {
+	const enum failure_point failures[] = {
+		FAIL_MKSTEMP,
+		FAIL_FTRUNCATE,
+		FAIL_MMAP,
+		FAIL_POOL_CREATE,
+	};
+	for (size_t i = 0; i < sizeof(failures) / sizeof(failures[0]); i++) {
+		if (!check_failure(failures[i])) return 1;
+	}
+	puts("PASS: mkstemp, ftruncate, mmap, and pool failures clean up");
 	return 0;
 }

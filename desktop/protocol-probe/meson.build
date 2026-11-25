@@ -39,6 +39,11 @@ shm_pool_failure_test = executable(
   files('../../tests/protocol-probe-shm-pool-failure-test.c'),
   xdg_shell_header, xdg_shell_code,
   xdg_decoration_header, xdg_decoration_code,
+  link_args: [
+    '-Wl,--wrap=mkstemp',
+    '-Wl,--wrap=ftruncate',
+    '-Wl,--wrap=mmap',
+  ],
   dependencies: wayland_client,
 )
-test('protocol probe shared-memory pool failure', shm_pool_failure_test)
+test('protocol probe shared-memory failures', shm_pool_failure_test)
