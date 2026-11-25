@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "policy.h"
+#include "path-policy.h"
 #include "wayland-probe.h"
 
 #include "../common/settings-ipc.h"
@@ -187,12 +188,6 @@ static void trace_drain(struct supervisor *supervisor) {
 	}
 }
 
-static bool path_set(char *destination, size_t capacity,
-		const char *directory, const char *name) {
-	int length = snprintf(destination, capacity, "%s/%s", directory, name);
-	return length > 0 && (size_t)length < capacity;
-}
-
 static bool runtime_dir_valid(const char *path) {
 	struct stat status;
 	return path != NULL && path[0] == '/' && lstat(path, &status) == 0 &&
@@ -202,20 +197,21 @@ static bool runtime_dir_valid(const char *path) {
 
 static bool supervisor_paths_init(struct supervisor_paths *paths) {
 	const char *runtime = getenv("XDG_RUNTIME_DIR");
-	if (!runtime_dir_valid(runtime) || strlen(runtime) >= sizeof(paths->runtime)) {
+	if (!runtime_dir_valid(runtime) ||
+			!seyrix_supervisor_runtime_path_fits(runtime, sizeof(paths->runtime))) {
 		fprintf(stderr, "seyrix-session-supervisor: unsafe XDG_RUNTIME_DIR\n");
 		return false;
 	}
 	memcpy(paths->runtime, runtime, strlen(runtime) + 1);
-	if (!path_set(paths->socket, sizeof(paths->socket), runtime,
+	if (!seyrix_supervisor_path_join(paths->socket, sizeof(paths->socket), runtime,
 			"seyrix-settings-supervisor.sock") ||
-		!path_set(paths->pid_file, sizeof(paths->pid_file), runtime,
+		!seyrix_supervisor_path_join(paths->pid_file, sizeof(paths->pid_file), runtime,
 			"seyrix-settings-supervisor.pid") ||
-		!path_set(paths->lock_file, sizeof(paths->lock_file), runtime,
+		!seyrix_supervisor_path_join(paths->lock_file, sizeof(paths->lock_file), runtime,
 			"seyrix-settings-supervisor.lock") ||
-		!path_set(paths->settings_socket, sizeof(paths->settings_socket), runtime,
+		!seyrix_supervisor_path_join(paths->settings_socket, sizeof(paths->settings_socket), runtime,
 			"seyrix/settings-v1.sock") ||
-		!path_set(paths->wayland_trace_log, sizeof(paths->wayland_trace_log),
+		!seyrix_supervisor_path_join(paths->wayland_trace_log, sizeof(paths->wayland_trace_log),
 			runtime, "seyrix-settings-wayland-trace.log")) {
 		fprintf(stderr, "seyrix-session-supervisor: runtime path is too long\n");
 		return false;
@@ -379,7 +375,7 @@ static bool find_ready_display(struct supervisor *supervisor,
 			continue;
 		}
 		char socket_path[PATH_MAX];
-		if (!path_set(socket_path, sizeof(socket_path), supervisor->paths.runtime,
+		if (!seyrix_supervisor_path_join(socket_path, sizeof(socket_path), supervisor->paths.runtime,
 				entry->d_name)) {
 			continue;
 		}

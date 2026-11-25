@@ -41,3 +41,9 @@ wayland_probe_test = executable(
   dependencies: [wayland_client],
 )
 test('session supervisor bounded Wayland probe', wayland_probe_test, timeout: 5)
+
+path_test = executable(
+  'seyrix-session-supervisor-path-test',
+  '../../tests/session-supervisor-path-test.c',
+)
+test('session supervisor path policy', path_test)
