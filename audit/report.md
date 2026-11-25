@@ -227,7 +227,7 @@ The serial control loop was a confirmed availability defect. Before the fix, thr
 
 ### Branch integration decisions
 
-The integration worktree is `/var/tmp/seyrix-linux-settings-integration`, detached at `5fd06c1d65394a5954d2630b6c248df45204d112`. Its source base is `c3b1eeb886cb0caf79da6b51015b3fe986590943` (`origin/codex/phase2d3b5-system-settings`), with common base `d1873c68a29b24e285e58568551b030985ef8b98`. The protected Settings branch was not modified. Applicable audit fixes were cherry-picked/adapted; obsolete old shell-send implementation/test changes were skipped or removed because this branch uses packetized shell IPC and already classifies short sends in the shared packet helper. The worktree remains detached; no merge or push occurred.
+The integration worktree is `/var/tmp/seyrix-linux-settings-integration`, detached at `5fd06c11d055dbdf3c2bb4cb1905cae729f57da3`. Its source base is `c3b1eeb886cb0caf79da6b51015b3fe986590943` (`origin/codex/phase2d3b5-system-settings`), with common base `d1873c68a29b24e285e58568551b030985ef8b98`. The protected Settings branch was not modified. Applicable audit fixes were cherry-picked/adapted; obsolete old shell-send implementation/test changes were skipped or removed because this branch uses packetized shell IPC and already classifies short sends in the shared packet helper. The worktree remains detached; no merge or push occurred.
 
 ### Retention and acceptance snapshot
 
