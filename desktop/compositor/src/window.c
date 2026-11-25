@@ -228,6 +228,7 @@ void seyrix_begin_interactive(struct seyrix_window *window,
 	wlr_xdg_toplevel_set_resizing(window->xdg_toplevel, true);
 }
 
+#ifndef SEYRIX_FAULT_TESTING
 static void handle_window_map(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct seyrix_window *window = wl_container_of(listener, window, map);
@@ -433,6 +434,7 @@ static void handle_window_destroy(struct wl_listener *listener, void *data) {
 	wlr_log(WLR_INFO, "Window destroyed");
 	free(window);
 }
+#endif
 
 static void handle_new_toplevel(struct wl_listener *listener, void *data) {
 	struct seyrix_server *server = wl_container_of(listener, server, new_toplevel);
@@ -477,6 +479,7 @@ static void handle_new_toplevel(struct wl_listener *listener, void *data) {
 		wlr_log(WLR_ERROR, "Cannot add xdg-shell surface to scene");
 		wlr_scene_node_destroy(&window->scene_tree->node);
 		seyrix_workspace_forget_window(window);
+		wlr_xdg_toplevel_send_close(xdg_toplevel);
 		free(window);
 		return;
 	}
@@ -491,6 +494,7 @@ static void handle_new_toplevel(struct wl_listener *listener, void *data) {
 		free(window);
 		return;
 	}
+#ifndef SEYRIX_FAULT_TESTING
 	window->map.notify = handle_window_map;
 	wl_signal_add(&xdg_toplevel->base->surface->events.map, &window->map);
 	window->unmap.notify = handle_window_unmap;
@@ -507,7 +511,15 @@ static void handle_new_toplevel(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_toplevel->events.request_move, &window->request_move);
 	window->request_resize.notify = handle_window_resize;
 	wl_signal_add(&xdg_toplevel->events.request_resize, &window->request_resize);
+#endif
 }
+
+#ifdef SEYRIX_FAULT_TESTING
+void seyrix_window_test_handle_new_toplevel(struct seyrix_server *server,
+		struct wlr_xdg_toplevel *xdg_toplevel) {
+	handle_new_toplevel(&server->new_toplevel, xdg_toplevel);
+}
+#endif
 
 bool seyrix_window_init(struct seyrix_server *server) {
 	/* Version 5 adds the toplevel window-manager capabilities request below. */

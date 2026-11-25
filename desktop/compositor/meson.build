@@ -99,6 +99,14 @@ window_management_test = executable(
 )
 test('compositor window management', window_management_test)
 
+wm_config_files_test = executable(
+  'compositor-wm-config-files-test',
+  files('../../tests/compositor-wm-config-files-test.c', 'src/wm-config.c'),
+  include_directories: ['src', '../common'],
+  c_args: ['-D_POSIX_C_SOURCE=200809L'],
+)
+test('compositor WM configuration files', wm_config_files_test)
+
 shell_ipc_test = executable(
   'compositor-shell-ipc-test',
   '../../tests/shell-ipc-test.c',
@@ -160,3 +168,27 @@ window_state_allocation_test = executable(
   dependencies: [wlroots, wayland_server, xkbcommon, pixman],
 )
 test('compositor window-state allocation failure', window_state_allocation_test)
+
+toplevel_lifecycle_failure_test = executable(
+  'compositor-toplevel-lifecycle-failure-test',
+  files(
+    '../../tests/compositor-toplevel-lifecycle-failure-test.c',
+    'src/window.c',
+    'src/window-state.c',
+  ),
+  include_directories: ['src', '../common'],
+  c_args: ['-DWLR_USE_UNSTABLE', '-D_POSIX_C_SOURCE=200809L', '-DSEYRIX_FAULT_TESTING', '-ffunction-sections'],
+  link_args: ['-Wl,--gc-sections', '-Wl,--wrap=calloc', '-Wl,--wrap=free'],
+  dependencies: [wlroots, wayland_server, xkbcommon, pixman],
+)
+test('compositor toplevel lifecycle failure cleanup', toplevel_lifecycle_failure_test)
+
+partial_server_init_test = executable(
+  'compositor-partial-server-init-test',
+  '../../tests/compositor-partial-server-init-test.c',
+  include_directories: ['src', '../common'],
+  c_args: ['-DWLR_USE_UNSTABLE', '-D_POSIX_C_SOURCE=200809L', '-ffunction-sections'],
+  link_args: ['-Wl,--gc-sections', '-Wl,--wrap=wl_display_create'],
+  dependencies: [wlroots, wayland_server, xkbcommon, pixman, egl],
+)
+test('compositor partial server initialization', partial_server_init_test)
