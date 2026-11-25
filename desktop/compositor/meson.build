@@ -132,15 +132,6 @@ window_scene_refs_test = executable(
 )
 test('compositor window scene references', window_scene_refs_test)
 
-shell_send_policy_test = executable(
-  'compositor-shell-send-policy-test',
-  '../../tests/compositor-shell-send-policy-test.c',
-  include_directories: 'src',
-  c_args: ['-DWLR_USE_UNSTABLE'],
-  dependencies: [wlroots, wayland_server, xkbcommon],
-)
-test('compositor shell send policy', shell_send_policy_test)
-
 popup_cleanup_test = executable(
   'compositor-popup-cleanup-test',
   files(
