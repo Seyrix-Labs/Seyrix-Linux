@@ -1,6 +1,6 @@
 # Comprehensive Audit Ledger
 
-**Status:** INCOMPLETE — Pass 3 integrated the newer Settings source in a detached disposable tree, fixed supervisor IPC head-of-line blocking, hardened retention and snapshot staging, resolved the ShellCheck findings, and added fail-closed release image policy. Offline builds, unit suites, fault-adjacent regressions, and four sanitizer-enabled fuzz targets pass. Real compositor allocation/syscall fault injection, QEMU/ISO runtime verification, and protected acceptance remain NOT RUN.
+**Status:** INCOMPLETE — Pass 3 integrated the newer Settings source in a detached disposable tree, fixed supervisor IPC head-of-line blocking, hardened retention and snapshot staging, resolved the ShellCheck findings, and added fail-closed release image policy. Offline builds, unit suites, one production allocation-failure path, and four sanitizer-enabled fuzz targets pass. Full compositor lifecycle/syscall fault injection, QEMU/ISO runtime verification, and protected acceptance remain NOT RUN.
 
 ## Baseline and isolation
 
@@ -36,16 +36,16 @@ Host: Linux x86_64, user `quake` (UID 1000), 2026-11-24. At the start of Pass 2,
 | ShellCheck | NOT RUN (tool absent) | PASS; ShellCheck 0.11.0 warning-level scan is clean after correcting all eight sites (SC2054 ×4, SC2155 ×1, SC2034 ×3) |
 | QEMU guest run identity | NOT RUN | PASS; missing and ambiguous marker fixtures both fail before probe launch |
 | Build profile policy | NOT RUN | PASS; development fixture preserved; valid release fixture applied hashed root credentials; absent/invalid policy rejected by all four audit-branch builders before build-root creation |
-| Integrated Settings source | NOT RUN | PASS; detached integration tree at `77d9026ad7685774ba679f81974ae4f53cb22c43`; GCC and Clang: compositor 7/7, shell 5/5, Settings 3/3, supervisor 4/4; protocol-probe build PASS/no tests declared |
+| Integrated Settings source | NOT RUN | PASS; detached integration tree at `7757500899c9b60a8f18197c2256443efe3b427a`; GCC and Clang: compositor 8/8, shell 5/5, Settings 3/3, supervisor 4/4; protocol-probe build PASS/no tests declared |
 | Integrated sanitizers | NOT RUN | PASS; supervisor ASan+UBSan+LSan 4/4 and TSan 4/4; broader app sanitizer matrix remains incomplete |
-| Integrated compositor sanitizers | NOT RUN | GCC ASan+UBSan: 6 non-EGL tests PASS with leak detection; 7/7 PASS with leak detection disabled. GCC TSan: 7/7 PASS. Full 7-test LSan-enabled run FAILs on a 1,254-byte libdbus/Mesa initialization leak; stack is entirely dependency code. |
+| Integrated compositor sanitizers | NOT RUN | GCC ASan+UBSan: 6 non-EGL tests PASS with leak detection; full 8/8 PASS with leak detection disabled. New window-state allocation test PASS with leak detection enabled. GCC TSan: 8/8 PASS. Full EGL LSan-enabled run FAILs on a 1,254-byte libdbus/Mesa initialization leak; stack is entirely dependency code. |
 | Settings stalled-peer availability | NOT RUN | PASS after correction; baseline: 3 peers caused 2.903 s PING, 8 peers hit 1.015 s client timeout; integrated correction: 0.001 s queued PING in each of 3 measurements; malformed/delayed valid/STOP-during-probe/session-auth cases PASS |
 | Acceptance snapshot staging | NOT RUN | PASS on disposable fixture; stale helper, missing dependency, altered hash, symlink escape, and wrong artifact root negatives rejected |
 | Retention lock and artifact path | NOT RUN | PASS; nontruncating open, inode/owner/link checks, and rejection of non-mounted `/mnt/c` path covered by retention regression (17 checks) |
 | Fuzz targets | NOT RUN | PASS; Clang libFuzzer + ASan/UBSan, leak detection enabled; 4 targets, counts/corpora recorded below; no crashes |
 | Python test syntax | NOT RUN | PASS; AST parsing completed for 10 `tests/*.py` files |
 | Tcl completeness | NOT RUN (tool absent) | PASS; `.exp` and `.tcl` files were syntactically complete |
-| Fuzzing and compositor fault injection | NOT RUN | Four bounded parser/path fuzz targets PASS with no crash; compositor allocation/syscall fault injection and runtime sanitizers remain NOT RUN/incomplete |
+| Fuzzing and compositor fault injection | NOT RUN | Four bounded parser/path fuzz targets PASS with no crash; production window-state allocation failure regression PASS; full lifecycle/syscall fault injection remains incomplete |
 
 An exploratory direct compile without `-D_POSIX_C_SOURCE=200809L` reported `mkdtemp` undeclared. This is non-actionable: it omitted a flag already supplied by the established Meson target in `desktop/compositor/meson.build`. No source change was retained for this observation.
 
@@ -60,7 +60,7 @@ An exploratory direct compile without `-D_POSIX_C_SOURCE=200809L` reported `mkdt
 | AUD-INFRA-001 | P2 | QEMU lock timeout handling | Bash arithmetic overflow allowed extremely long digit strings in `SEYRIX_QEMU_LOCK_TIMEOUT_SEC` to wrap below zero and pass the nominal 0–3600 check, permitting an effectively unbounded wait. | Shell parsing now strips leading zeroes and bounds digit count before arithmetic; Python validates its timeout input and range independently. Regression rejects `3601` and a huge value at both entry points, accepts `0008`, and checks owner validation. Targeted lock regression PASS. |
 | AUD-COR-001 | P2 | Wayland protocol probe | `wl_shm_create_pool()` result was not checked before passing it to `wl_shm_pool_create_buffer()`; allocation/proxy failure could lead to a null dereference and leave the mapped region/fd open. | Added null check and releases mapping/fd in `desktop/protocol-probe/src/probe.c`. Strict GCC C17 compile with generated protocol bindings PASS. Deterministic allocation-failure regression was not available. |
 | AUD-COR-002 | P2 | Compositor transient workspace assignment | `handle_new_toplevel` assigns a new child to the active workspace before the client sends the separate `xdg_toplevel.set_parent` request. The compositor had no `set_parent` listener, so a child created before parenting remained detached from its parent's workspace. A new regression constructs the request order and failed before the fix. | Added a `set_parent` listener and workspace rehome logic in `desktop/compositor/src/workspace.c`; the test now passes. Red/green test evidence recorded. Commits `278221d` (test), `e3c0f6a` (fix). Parent movement after an already-established relationship remains an open contract question, not a counted defect. |
-| AUD-COR-003 | P2 | Compositor scene/resource lifetime | If `seyrix_window_state_attach()` allocation failed, `handle_new_toplevel` destroyed the scene and freed its window while `xdg_toplevel->base->data` still referenced the freed surface tree and `scene_tree->node.data` still referenced the freed window. | Added `seyrix_window_clear_scene_refs()` and use it before scene destruction on this path and normal teardown. A focused regression checks clearing only references owned by the window. Commit `058433b`. Deterministic allocator failure injection remains NOT RUN. |
+| AUD-COR-003 | P2 | Compositor scene/resource lifetime | If `seyrix_window_state_attach()` allocation failed, `handle_new_toplevel` destroyed the scene and freed its window while `xdg_toplevel->base->data` still referenced the freed surface tree and `scene_tree->node.data` still referenced the freed window. | Added `seyrix_window_clear_scene_refs()` and use it before scene destruction on this path and normal teardown. Focused ownership regression plus a deterministic failure of the production attach allocation now pass; the enclosing `handle_new_toplevel()` cleanup is not yet driven under injected failure. Commits `058433b` and `2757e36`. |
 | AUD-COR-004 | P2 | Panel status/workspace-selection send handling | Both compositor `send_workspace()` and desktop-shell `send_workspace_selection()` checked `errno` after any non-full send, including a positive short send, so stale `EAGAIN` could incorrectly classify an incomplete send as retryable success. Clang static analysis reported the unchecked `errno` read. | Both endpoints now use `desktop/common/socket-send.h`; would-block classification requires a negative send result. The shared policy test covers short-send plus stale error values. Clang analysis of both client paths is clean. Commits `b351daf` (test), `3b399de` (compositor fix), `7056ec3` (shared policy and desktop-shell fix). |
 | AUD-COR-005 | P2 | Compositor partial-initialization cleanup | `seyrix_server_finish()` unconditionally called `seyrix_popup_finish()`, but `server->popups` is initialized only by `seyrix_popup_init()`. A new cleanup regression reproduced a SIGSEGV when finish ran on a zero-initialized server after partial/failed initialization. | `seyrix_popup_finish()` now guards a null server and uninitialized list pointers. The regression is `tests/compositor-popup-cleanup-test.c`; it reproduced the crash before the fix. Commits `45c3b8a` (regression), `590efd8` (fix). Native GCC, Clang, ASan+UBSan+LSan, and TSan compositor suites each passed 6/6 after the fix; runtime integration remains NOT RUN. |
 | AUD-INFRA-002 | P2 | QEMU guest acceptance identity | `resize_start()` declared `app_id` with `local app_id="...$(test_run_id)..."`. Bash `local` returned success even when `test_run_id` failed in the command substitution, so an absent or ambiguous marker could be masked and the probe launched without the run-scoped identity. | Split declaration from assignment and explicitly return on identity lookup failure. Added `tests/qemu-run-id-regression.sh`; missing and ambiguous marker fixtures both PASS and verify the `nohup` probe stub was never invoked. Commit `53c46d1`. |
@@ -84,12 +84,12 @@ The Settings supervisor is not in the selected audit baseline. The retained PID 
 
 ### Pass 3 disposable integration result
 
-- Protected Settings branch was not modified. Integration worktree: `/var/tmp/seyrix-linux-settings-integration`, detached at `77d9026ad7685774ba679f81974ae4f53cb22c43`. Source base: `c3b1eeb886cb0caf79da6b51015b3fe986590943`; common base with the audit branch: `d1873c68a29b24e285e58568551b030985ef8b98`.
+- Protected Settings branch was not modified. Integration worktree: `/var/tmp/seyrix-linux-settings-integration`, detached at `7757500899c9b60a8f18197c2256443efe3b427a`. Source base: `c3b1eeb886cb0caf79da6b51015b3fe986590943`; common base with the audit branch: `d1873c68a29b24e285e58568551b030985ef8b98`.
 - Applicable audit patches were cherry-picked or adapted. Obsolete shell-send implementation/test changes were skipped or removed because the newer branch already uses packetized IPC and classifies short sends in its shared IPC helper. The integration keeps both the Settings shell IPC implementation and applicable compositor ownership/popup/workspace fixes. All integration edits remain isolated from the protected Settings branch and are not included in the audit branch source.
 - Settings supervisor fix (`0827db5`) replaces per-client blocking polls with a bounded 32-slot pending-client queue and a 1-second per-client deadline. Three repeated measurements served a queued legitimate `PING` behind eight stalled peers in 0.001 seconds. Regression coverage also passes malformed messages, delayed valid request, `STOP` during Wayland probing, disconnection, and cross-session peer rejection. The pre-fix measurements were 2.903 seconds with three stalled peers and caller timeout at 1.015 seconds with eight.
 - The incoming retention lock used a truncating shell open after a symlink check, leaving a TOCTOU race; its artifact path handling also accepted `/mnt/c` when it was not mounted. Integration fix `7be2334` uses nontruncating open with post-open inode, owner, and link validation and requires the expected mountpoint. Retention regression: 17 checks PASS.
 - Snapshot staging is generated from the actual source tree and its complete helper/dependency manifest, with hashes, executable modes, artifact root and resolved path checks; the prepared snapshot is immutable. Positive fixture and five negative controls (stale helper, missing dependency, altered hash, symlink escape, incorrect artifact root) PASS.
-- Integrated GCC and Clang builds/tests: compositor 7/7 each, desktop shell 5/5 each, Settings 3/3 each, supervisor 4/4 each; protocol-probe builds PASS and declare no tests. Supervisor ASan+UBSan+LSan and TSan suites each pass 4/4. GCC `-fanalyzer` on `settings-model.c` and `wm-config.c`, and Clang `--analyze` on supervisor `main.c`, produced no diagnostics.
+- Integrated GCC and Clang builds/tests: compositor 8/8 each, desktop shell 5/5 each, Settings 3/3 each, supervisor 4/4 each; protocol-probe builds PASS and declare no tests. Supervisor ASan+UBSan+LSan and TSan suites each pass 4/4. GCC `-fanalyzer` on `settings-model.c` and `wm-config.c`, and Clang `--analyze` on supervisor `main.c`, produced no diagnostics.
 - Integration ShellCheck (`-S warning -x build/*.sh tests/*.sh`) and `bash -n` are clean. Build-profile, QEMU run-ID, QEMU lock, retention, snapshot, and headless wait regressions PASS.
 - These offline results do not include ISO generation or QEMU. The worktree is detached and no merge or push occurred.
 
@@ -110,7 +110,7 @@ Coverage percentages were not captured. No reproducible crashing input was produ
 
 | Subsystem | Review status | Verification status | Notes |
 | --- | --- | --- | --- |
-| Compositor startup/shutdown, windows, input, outputs, workspaces, layout/config | Reviewed; four additional lifecycle/workspace/send findings fixed | Partially verified | Audit branch GCC/Clang 6/6; integration GCC/Clang 7/7; ASan+UBSan 7/7 with LSan disabled; six non-EGL tests PASS with LSan enabled; TSan 7/7. Full EGL LSan detects 1,254-byte libdbus/Mesa dependency leak. Runtime and allocation injection NOT RUN. |
+| Compositor startup/shutdown, windows, input, outputs, workspaces, layout/config | Reviewed; four additional lifecycle/workspace/send findings fixed | Partially verified | Audit branch GCC/Clang 7/7; integration GCC/Clang 8/8; production `seyrix_window_state_attach()` allocation failure injected and PASSes; ASan+UBSan 8/8 with LSan disabled; TSan 8/8. Full EGL LSan detects 1,254-byte libdbus/Mesa dependency leak. Full toplevel lifecycle and other allocation/syscall injection NOT RUN. |
 | Desktop shell and protocol probe | Reviewed | Partially verified | Full native Meson builds PASS; panel send policy regression PASS; graphical runtime NOT RUN. |
 | Settings supervisor | Cross-branch integration of `c3b1eeb` in detached disposable tree | Offline verified | GCC/Clang 4/4; ASan+UBSan+LSan 4/4; TSan 4/4; stalled peer PING repeated 0.001 s; runtime recovery against guest image NOT RUN. |
 | Build and packaging | Reviewed; audit and integrated builder surfaces gated | Partially verified | GCC/Clang project builds PASS; release-policy fixtures PASS; `mkarchiso` and ISO generation NOT RUN. |
@@ -149,6 +149,7 @@ Atomic audit commits:
 - `590efd8` — guard popup cleanup when server/list initialization is incomplete.
 - `53c46d1` — fail closed when QEMU guest run identity is missing or ambiguous; resolve ShellCheck sites.
 - `95ce139` — require an explicit authentication policy before release image generation.
+- `2757e36` — inject failure in the production window-state allocation path.
 
 Disposable integration worktree commits (based on Settings `c3b1eeb`; not merged or pushed):
 
@@ -164,6 +165,8 @@ Disposable integration worktree commits (based on Settings `c3b1eeb`; not merged
 - `522502d` — remove obsolete duplicate shell-send regression.
 - `98e7032` — fix integrated enum warning.
 - `77d9026` — add Settings supervisor path validation, path regression, and fuzz targets.
+- `c13e033` — add deterministic window-state allocation failure coverage in the integration tree.
+- `7757500` — stub the newer compositor shell callback required by that test.
 
 The audit branch remains isolated and unmerged/unpushed. Full-build and runtime verification are still incomplete.
 
@@ -171,8 +174,8 @@ Codex Security Standard scan completed for baseline `9e81c43` with four findings
 
 ## Resume checklist
 
-1. Continue independent review of integrated commit `77d9026` and ensure the final integration worktree remains detached from the protected Settings branch.
-2. Add compositor allocation/system-call fault injection (pool creation, window-state attach, scene failure, partial init, fork/exec, invalid fd, short read/write, EINTR, disconnection) through real lifecycle paths.
+1. Continue independent review of integration head `7757500` and ensure the worktree remains detached from the protected Settings branch.
+2. Extend deterministic compositor fault injection from the production window-state attach function to its full toplevel cleanup path, plus pool creation, scene failure, partial init, fork/exec, invalid fd, short read/write, EINTR, and disconnection.
 3. Expand sanitizer coverage to the full app test matrix; the completed fuzz targets cover only the recorded parser/path surfaces and short time budgets.
 4. Maintain source-derived snapshot checks in the disposable integration tree; do not invoke the protected launcher or alter the protected candidate.
 5. Keep release generation blocked without a valid private policy; no ISO/QEMU runtime campaign or protected acceptance action has been authorized.
