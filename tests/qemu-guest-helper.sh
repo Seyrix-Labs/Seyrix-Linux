@@ -17,17 +17,18 @@ fail() {
   exit 1
 }
 
-runtime_dir=/run/user/1000
-compositor_log=/tmp/seyrix-compositor.log
-geometry_log=/tmp/seyrix-compositor.log
-evdev_log=/tmp/seyrix-evtest-mouse.log
+runtime_dir="${SEYRIX_QEMU_RUNTIME_DIR:-/run/user/1000}"
+compositor_log="${SEYRIX_QEMU_COMPOSITOR_LOG:-/tmp/seyrix-compositor.log}"
+geometry_log="$compositor_log"
+evdev_log="${SEYRIX_QEMU_EVDEV_LOG:-/tmp/seyrix-evtest-mouse.log}"
 wayland_display="$(sed -n 's/.*WAYLAND_DISPLAY=\([^ ]*\).*/\1/p' "$compositor_log" | head -n 1)"
 [[ -n "$wayland_display" ]] || fail "wayland-display-unavailable"
 
 test_run_id() {
   local identity_path identity=""
   shopt -s nullglob
-  local identity_files=(/tmp/seyrix-qemu-test-run-id-seyrix-*-graphics-test-*)
+  local identity_dir="${SEYRIX_QEMU_TEST_RUN_ID_DIR:-/tmp}"
+  local identity_files=("$identity_dir"/seyrix-qemu-test-run-id-seyrix-*-graphics-test-*)
   shopt -u nullglob
   [[ "${#identity_files[@]}" -eq 1 ]] || fail "test-run-identity-file-ambiguous"
   identity_path="${identity_files[0]}"
@@ -210,10 +211,13 @@ resize_start() {
     top|bottom|left|right|top-left|top-right|bottom-left|bottom-right) ;;
     *) fail "invalid-resize-edge-$edge" ;;
   esac
-  local log="/tmp/seyrix-resize-$edge-$direction.log"
-  local output="/tmp/seyrix-resize-$edge-$direction.stdout"
-  local identity="/tmp/seyrix-resize-$edge-$direction.identity"
-  local app_id="seyrix.qemu.$(test_run_id).resize.$edge.$direction"
+  local test_tmpdir="${SEYRIX_QEMU_GUEST_TMPDIR:-/tmp}"
+  local log="$test_tmpdir/seyrix-resize-$edge-$direction.log"
+  local output="$test_tmpdir/seyrix-resize-$edge-$direction.stdout"
+  local identity="$test_tmpdir/seyrix-resize-$edge-$direction.identity"
+  local app_id run_id
+  run_id="$(test_run_id)" || return
+  app_id="seyrix.qemu.$run_id.resize.$edge.$direction"
   rm -f -- "$log" "$output" "$identity"
   local -a args=(--resize "$edge" --title "Seyrix QEMU Resize $edge" \
     --app-id "$app_id" --initial-size 440x320 --log "$log")
@@ -668,11 +672,11 @@ wm_snapshot() {
   done
   if [[ "$require_disjoint" == 1 ]]; then
     mapfile -t rows < "$path"
-    local i j pid_a surface_a x_a y_a w_a h_a pid_b surface_b x_b y_b w_b h_b
+    local i j pid_a x_a y_a w_a h_a pid_b x_b y_b w_b h_b
     for ((i = 0; i < ${#rows[@]}; i++)); do
-      IFS=$'\t' read -r pid_a surface_a x_a y_a w_a h_a <<< "${rows[$i]}"
+      IFS=$'\t' read -r pid_a _ x_a y_a w_a h_a <<< "${rows[$i]}"
       for ((j = i + 1; j < ${#rows[@]}; j++)); do
-        IFS=$'\t' read -r pid_b surface_b x_b y_b w_b h_b <<< "${rows[$j]}"
+        IFS=$'\t' read -r pid_b _ x_b y_b w_b h_b <<< "${rows[$j]}"
         if ! (( x_a + w_a <= x_b || x_b + w_b <= x_a ||
                 y_a + h_a <= y_b || y_b + h_b <= y_a )); then
           printf 'WM_GEOMETRY_FAILED reason=overlap pid_a=%s pid_b=%s\n' \

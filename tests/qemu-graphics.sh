@@ -211,7 +211,7 @@ qemu_args=(
 if [[ -n "$tcg_thread" ]]; then
   qemu_args+=(-machine q35 -accel "tcg,thread=${tcg_thread}")
 else
-  qemu_args+=(-machine q35,accel=tcg)
+  qemu_args+=(-machine 'q35,accel=tcg')
 fi
 qemu_args+=(
   -cpu qemu64
@@ -220,21 +220,21 @@ qemu_args+=(
   -drive "if=pflash,format=raw,readonly=on,file=${ovmf_code}"
   -drive "if=pflash,format=raw,file=${ovmf_vars}"
   -cdrom "$iso_path"
-  -boot order=d,menu=off
+  -boot 'order=d,menu=off'
   -device virtio-vga
   -device qemu-xhci
   -device usb-kbd
   -device usb-tablet
-  -netdev user,id=net0
-  -device virtio-net-pci,netdev=net0
-  -display gtk,gl=off,show-cursor=on
+  -netdev 'user,id=net0'
+  -device 'virtio-net-pci,netdev=net0'
+  -display 'gtk,gl=off,show-cursor=on'
   -serial stdio
   -qmp "tcp:127.0.0.1:${monitor_port},server=on,wait=off"
   -no-reboot
 )
 if [[ "$lifecycle_only" == 1 ]]; then
   qemu_args+=(-drive "file=fat:rw:${lifecycle_drive_dir},format=raw,if=none,id=seyrix-controls")
-  qemu_args+=(-device usb-storage,drive=seyrix-controls)
+  qemu_args+=(-device 'usb-storage,drive=seyrix-controls')
 fi
 
 {
