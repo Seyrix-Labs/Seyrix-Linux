@@ -63,6 +63,10 @@ void seyrix_popup_dismiss_window(struct seyrix_window *window) {
 	(void)window;
 }
 
+void seyrix_shell_window_changed(struct seyrix_window *window) {
+	(void)window;
+}
+
 int main(void) {
 	struct seyrix_window window = {0};
 	struct wlr_xdg_toplevel toplevel = {0};
