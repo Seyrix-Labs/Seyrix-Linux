@@ -126,9 +126,9 @@ window_scene_refs_test = executable(
     'src/window.c',
   ),
   include_directories: 'src',
-  c_args: ['-DWLR_USE_UNSTABLE', '-ffunction-sections'],
+  c_args: ['-DWLR_USE_UNSTABLE', '-D_POSIX_C_SOURCE=200809L', '-ffunction-sections'],
   link_args: ['-Wl,--gc-sections'],
-  dependencies: [wlroots, wayland_server, xkbcommon],
+  dependencies: [wlroots, wayland_server, xkbcommon, pixman],
 )
 test('compositor window scene references', window_scene_refs_test)
 
