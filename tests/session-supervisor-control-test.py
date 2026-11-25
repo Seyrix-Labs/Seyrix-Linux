@@ -120,6 +120,24 @@ def test_manager_control(binary: str) -> None:
             for client in expired:
                 client.close()
 
+        saturated = [socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+            for _ in range(32)]
+        try:
+            for client in saturated:
+                client.connect(socket_path)
+            wait_for_fd_count_bounded(manager.pid, baseline_fd_count + 32, 1.0)
+            overflow = run_command(binary, "--ping", env)
+            if overflow.returncode == 0:
+                raise AssertionError("request unexpectedly bypassed a full client queue")
+            wait_for_fd_count_bounded(manager.pid, baseline_fd_count, 2.0)
+            if run_command(binary, "--ping", env).returncode != 0:
+                raise AssertionError("PING did not recover after all 32 slots expired")
+            wait_for_fd_count(manager.pid, baseline_fd_count)
+            print("32-slot saturation, expiry, and PING recovery: PASS")
+        finally:
+            for client in saturated:
+                client.close()
+
         wayland_path = os.path.join(runtime, "wayland-0")
         wayland_listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         wayland_listener.bind(wayland_path)
