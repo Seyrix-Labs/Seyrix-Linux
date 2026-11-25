@@ -2,6 +2,8 @@
 set -Eeuo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+source "$repo_root/build/build-profile.sh"
+seyrix_build_profile_validate "$repo_root"
 build_id="$(date -u +%Y%m%dT%H%M%SZ)"
 build_root="${SEYRIX_BUILD_ROOT:-${HOME}/.cache/seyrix-linux/phase2b-${build_id}}"
 output_dir="${SEYRIX_OUTPUT_DIR:-${build_root}/out}"
@@ -82,6 +84,7 @@ pacman -Q archiso gcc meson ninja pkgconf wlroots0.20 weston qemu-system-x86 \
 pacman-conf --repo-list > "$metadata_dir/repositories.txt"
 {
   printf 'Build started UTC: %s\n' "$(date -u --iso-8601=seconds)"
+  printf 'Build profile: %s\n' "$SEYRIX_BUILD_PROFILE"
   printf 'SOURCE_DATE_EPOCH: %s\n' "$SOURCE_DATE_EPOCH"
   printf 'Build host kernel: %s\n' "$(uname -r)"
   printf 'Build host virtualization: %s\n' "$(systemd-detect-virt 2>/dev/null || true)"
@@ -94,6 +97,7 @@ pacman-conf --repo-list > "$metadata_dir/repositories.txt"
   printf 'ISO output directory: %s\n' "$output_dir"
   printf 'Package signature policy: %s\n' "$(pacman-conf SigLevel)"
 } > "$metadata_dir/build-environment.txt"
+seyrix_build_profile_apply "$profile_dir"
 (cd "$profile_dir" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) \
   > "$metadata_dir/profile-files.sha256"
 
