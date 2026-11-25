@@ -61,7 +61,7 @@ chmod 600 "$policy"
 ln -s "$policy" "$fixture/linked-release-policy.conf"
 expect_release_rejected linked-policy "$fixture/linked-release-policy.conf"
 for builder in build-iso.sh build-phase2a-iso.sh build-phase2b-iso.sh \
-		build-phase2c-iso.sh; do
+		build-phase2c-iso.sh build-phase2d2-iso.sh build-phase2d3b-iso.sh; do
 	if SEYRIX_BUILD_PROFILE=release SEYRIX_BUILD_ROOT="$fixture/$builder" \
 		bash "$repo_root/build/$builder" > "$fixture/$builder.log" 2>&1; then
 		printf 'FAIL: %s generated with no release policy\n' "$builder" >&2

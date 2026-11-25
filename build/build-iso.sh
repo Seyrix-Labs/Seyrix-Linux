@@ -2,6 +2,8 @@
 set -Eeuo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+source "$repo_root/build/build-profile.sh"
+seyrix_build_profile_validate "$repo_root"
 source "$repo_root/build/retention.sh"
 seyrix_retention_init
 seyrix_retention_acquire_lock
@@ -55,6 +57,7 @@ if [[ -n "$(find "$output_dir" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   exit 2
 fi
 cp -a "$repo_root/config/archiso/." "$profile_dir/"
+seyrix_build_profile_apply "$profile_dir"
 
 cp /etc/pacman.conf "$metadata_dir/builder-pacman.conf"
 cp /etc/pacman.d/mirrorlist "$metadata_dir/builder-mirrorlist"
@@ -65,6 +68,7 @@ pacman -Q archiso grub qemu-system-x86 qemu-system-x86-firmware edk2-ovmf expect
 pacman-conf --repo-list > "$metadata_dir/repositories.txt"
 {
   printf 'Build started UTC: %s\n' "$(date -u --iso-8601=seconds)"
+  printf 'Build profile: %s\n' "$SEYRIX_BUILD_PROFILE"
   printf 'SOURCE_DATE_EPOCH: %s\n' "$SOURCE_DATE_EPOCH"
   printf 'Build host kernel: %s\n' "$(uname -r)"
   printf 'Build host virtualization: %s\n' "$(systemd-detect-virt 2>/dev/null || true)"
