@@ -333,9 +333,24 @@ cp /etc/pacman.conf "$metadata_dir/builder-pacman.conf"
 cp /etc/pacman.d/mirrorlist "$metadata_dir/builder-mirrorlist"
 cp "$profile_dir/pacman.conf" "$metadata_dir/profile-pacman.conf"
 LC_ALL=C pacman -Q > "$metadata_dir/builder-packages.txt"
-pacman -Q archiso gcc meson ninja pkgconf wlroots0.20 wlr-protocols wayland-protocols gtk4 wlr-randr weston qemu-system-x86 \
-  qemu-ui-gtk qemu-hw-display-virtio-gpu qemu-hw-display-virtio-vga \
-  edk2-ovmf expect > "$metadata_dir/tool-versions.txt"
+if [[ -n "${SEYRIX_BUILD_TOOL_METADATA_FILE:-}" ]]; then
+	tool_metadata="$SEYRIX_BUILD_TOOL_METADATA_FILE"
+	if [[ -L "$tool_metadata" || ! -f "$tool_metadata" || ! -O "$tool_metadata" ||
+			"$(stat -c '%h' -- "$tool_metadata" 2>/dev/null)" != 1 ||
+			$(( 8#$(stat -c '%a' -- "$tool_metadata" 2>/dev/null) & 077 )) -ne 0 ]]; then
+		echo "Build tool metadata must be a private, caller-owned regular file: $tool_metadata" >&2
+		exit 2
+	fi
+	cp -- "$tool_metadata" "$metadata_dir/tool-versions.txt"
+	printf 'Build tool metadata source: %s\n' "$tool_metadata" \
+		> "$metadata_dir/tool-versions-source.txt"
+else
+	pacman -Q archiso gcc meson ninja pkgconf wlroots0.20 wlr-protocols wayland-protocols gtk4 wlr-randr weston qemu-system-x86 \
+		qemu-ui-gtk qemu-hw-display-virtio-gpu qemu-hw-display-virtio-vga \
+		edk2-ovmf expect > "$metadata_dir/tool-versions.txt"
+	printf 'Build tool metadata source: host pacman database\n' \
+		> "$metadata_dir/tool-versions-source.txt"
+fi
 pacman-conf --repo-list > "$metadata_dir/repositories.txt"
 {
   printf 'Build started UTC: %s\n' "$(date -u --iso-8601=seconds)"
