@@ -74,6 +74,12 @@ expect_failure() {
 	fi
 }
 
+chmod 755 "$wrapper"
+printf '\n# injected behavior must not pass snapshot verification\n' >> "$wrapper"
+expect_failure altered-launch-wrapper \
+	"$stage_script" verify "$source_fixture" "$artifact_root" "$tag" phase2d3b 1
+echo 'PASS: modified launch wrapper rejected'
+
 printf 'stale helper\n' >> "$source_fixture/tests/qemu-guest-helper.sh"
 expect_failure stale-helper \
 	"$stage_script" verify "$source_fixture" "$artifact_root" "$tag" phase2d3b 1

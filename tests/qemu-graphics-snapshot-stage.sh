@@ -58,7 +58,22 @@ stage_list="$(mktemp)"
 expected_manifest="$(mktemp)"
 expected_metadata="$(mktemp)"
 actual_files="$(mktemp)"
-trap 'rm -f -- "$stage_list" "$expected_manifest" "$expected_metadata" "$actual_files"' EXIT
+expected_wrapper="$(mktemp)"
+trap 'rm -f -- "$stage_list" "$expected_manifest" "$expected_metadata" "$actual_files" "$expected_wrapper"' EXIT
+
+write_expected_wrapper() {
+	{
+		printf '#!/usr/bin/env bash\nset -Eeuo pipefail\n'
+		printf 'artifact_root=%q\n' "$artifact_root"
+		printf 'tag=%q\n' "$tag"
+		printf 'snapshot_root=%q\n' "$snapshot_root"
+		printf 'iso_path="$(realpath -e -- "${1:?Usage: launch-wrapper.sh ISO}")"\n'
+		printf 'export SEYRIX_ARTIFACT_ROOT="$artifact_root"\n'
+		printf 'export SEYRIX_QEMU_WORKFLOW=%q\n' "$workflow"
+		printf 'export SEYRIX_SETTINGS_RENDER_DIAGNOSTIC=%q\n' "$settings_trace"
+		printf 'exec xvfb-run -a --server-args="-screen 0 2560x1440x24 -ac" bash "$snapshot_root/tests/qemu-graphics.sh" "$iso_path"\n'
+	} > "$1"
+}
 
 {
 	printf '%s\n' \
@@ -123,17 +138,7 @@ case "$mode" in
 		chmod 444 "$metadata"
 		while IFS= read -r -d '' directory; do chmod 555 "$directory"; done \
 			< <(find "$snapshot_root" -depth -type d -print0)
-		{
-			printf '#!/usr/bin/env bash\nset -Eeuo pipefail\n'
-			printf 'artifact_root=%q\n' "$artifact_root"
-			printf 'tag=%q\n' "$tag"
-			printf 'snapshot_root=%q\n' "$snapshot_root"
-			printf 'iso_path="$(realpath -e -- "${1:?Usage: launch-wrapper.sh ISO}")"\n'
-			printf 'export SEYRIX_ARTIFACT_ROOT="$artifact_root"\n'
-			printf 'export SEYRIX_QEMU_WORKFLOW=%q\n' "$workflow"
-			printf 'export SEYRIX_SETTINGS_RENDER_DIAGNOSTIC=%q\n' "$settings_trace"
-			printf 'exec xvfb-run -a --server-args="-screen 0 2560x1440x24 -ac" bash "$snapshot_root/tests/qemu-graphics.sh" "$iso_path"\n'
-		} > "$wrapper"
+		write_expected_wrapper "$wrapper"
 		chmod 555 "$wrapper"
 		printf 'QEMU_SNAPSHOT_CREATED=%s\n' "$snapshot_root"
 		;;
@@ -180,14 +185,9 @@ case "$mode" in
 		cmp -s -- "$expected_metadata" "$metadata" || {
 			fail 'snapshot metadata does not match the supplied roots and workflow'; exit 2;
 		}
-		grep -Fqx "artifact_root=$(printf '%q' "$artifact_root")" "$wrapper" || {
-			fail 'launch wrapper artifact root does not match the expected root'; exit 2;
-		}
-		grep -Fqx "tag=$(printf '%q' "$tag")" "$wrapper" || {
-			fail 'launch wrapper tag does not match the expected run'; exit 2;
-		}
-		grep -Fqx "snapshot_root=$(printf '%q' "$snapshot_root")" "$wrapper" || {
-			fail 'launch wrapper snapshot root does not match the expected artifact path'; exit 2;
+		write_expected_wrapper "$expected_wrapper"
+		cmp -s -- "$expected_wrapper" "$wrapper" || {
+			fail 'launch wrapper differs from the exact expected command'; exit 2;
 		}
 		printf 'QEMU_SNAPSHOT_VERIFIED=%s\n' "$snapshot_root"
 		;;
