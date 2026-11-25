@@ -982,7 +982,8 @@ static void on_sidebar_row_activated(GtkListBox *list, GtkListBoxRow *row,
 	if (category >= 0 && category < CATEGORY_COUNT) {
 		settings_trace_event(window, "gtk_sidebar_row_activated",
 			category_ids[category], GTK_WIDGET(row));
-		if (window != NULL && window->selected_category == category) {
+		if (window != NULL &&
+				window->selected_category == (enum category_id)category) {
 			gtk_editable_set_text(GTK_EDITABLE(window->search), "");
 			return;
 		}
@@ -1010,7 +1011,7 @@ static void on_sidebar_row_click_released(GtkGestureClick *gesture,
 	}
 	settings_trace_event(window, "gtk_sidebar_pointer_release",
 		category_ids[category], row);
-	if (window->selected_category != category) {
+	if (window->selected_category != (enum category_id)category) {
 		select_category(window, (enum category_id)category);
 	}
 	gtk_editable_set_text(GTK_EDITABLE(window->search), "");
