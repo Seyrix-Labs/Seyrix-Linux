@@ -143,3 +143,16 @@ window_state_allocation_test = executable(
   dependencies: [wlroots, wayland_server, xkbcommon, pixman],
 )
 test('compositor window-state allocation failure', window_state_allocation_test)
+
+toplevel_lifecycle_failure_test = executable(
+  'compositor-toplevel-lifecycle-failure-test',
+  files(
+    '../../tests/compositor-toplevel-lifecycle-failure-test.c',
+    'src/window.c',
+  ),
+  include_directories: ['src', '../common'],
+  c_args: ['-DWLR_USE_UNSTABLE', '-DSEYRIX_FAULT_TESTING', '-ffunction-sections'],
+  link_args: ['-Wl,--gc-sections', '-Wl,--wrap=calloc', '-Wl,--wrap=free'],
+  dependencies: [wlroots, wayland_server, xkbcommon],
+)
+test('compositor toplevel lifecycle failure cleanup', toplevel_lifecycle_failure_test)
