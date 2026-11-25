@@ -134,7 +134,7 @@ window_scene_refs_test = executable(
     'src/window.c',
   ),
   include_directories: 'src',
-  c_args: ['-DWLR_USE_UNSTABLE', '-D_POSIX_C_SOURCE=200809L', '-ffunction-sections'],
+  c_args: ['-DWLR_USE_UNSTABLE', '-ffunction-sections'],
   link_args: ['-Wl,--gc-sections'],
   dependencies: [wlroots, wayland_server, xkbcommon, pixman],
 )
@@ -192,3 +192,22 @@ partial_server_init_test = executable(
   dependencies: [wlroots, wayland_server, xkbcommon, pixman, egl],
 )
 test('compositor partial server initialization', partial_server_init_test)
+
+settings_control_init_failure_test = executable(
+  'compositor-settings-control-init-failure-test',
+  '../../tests/compositor-settings-control-init-failure-test.c',
+  layer_shell_protocol,
+  output_management_protocol,
+  include_directories: ['src', '../common'],
+  c_args: ['-DWLR_USE_UNSTABLE', '-D_POSIX_C_SOURCE=200809L', '-ffunction-sections'],
+  link_args: [
+    '-Wl,--gc-sections',
+    '-Wl,--wrap=socket',
+    '-Wl,--wrap=bind',
+    '-Wl,--wrap=fchmodat',
+    '-Wl,--wrap=listen',
+    '-Wl,--wrap=wl_event_loop_add_fd',
+  ],
+  dependencies: [wlroots, wayland_server],
+)
+test('compositor Settings control initialization failures', settings_control_init_failure_test)
