@@ -23,12 +23,18 @@ static unsigned int workspace_attach_count;
 static unsigned int workspace_forget_count;
 static unsigned int window_free_count;
 static void *window_allocation;
+static unsigned int calloc_count;
 static struct seyrix_workspace test_workspace;
 static struct wlr_scene_tree test_scene_tree;
 static struct wlr_scene_tree test_surface_tree;
 
 void *__wrap_calloc(size_t count, size_t size) {
-	window_allocation = failure == FAIL_WINDOW_ALLOC ? NULL : malloc(count * size);
+	calloc_count++;
+	if ((failure == FAIL_WINDOW_ALLOC && calloc_count == 1) ||
+			(failure == FAIL_WINDOW_STATE && calloc_count == 2)) {
+		return NULL;
+	}
+	window_allocation = malloc(count * size);
 	return window_allocation;
 }
 
@@ -77,9 +83,63 @@ struct wlr_scene_tree *seyrix_wm_scene_parent(struct seyrix_window *window) {
 	return NULL;
 }
 
-bool seyrix_window_state_attach(struct seyrix_window *window) {
+struct seyrix_window *seyrix_workspace_focus_candidate(
+		struct seyrix_server *server, struct seyrix_window *exclude) {
+	(void)server;
+	(void)exclude;
+	return NULL;
+}
+
+bool seyrix_workspace_window_is_visible(const struct seyrix_window *window) {
 	(void)window;
-	return failure != FAIL_WINDOW_STATE;
+	return false;
+}
+
+bool seyrix_wm_window_is_tiled(const struct seyrix_window *window) {
+	(void)window;
+	return false;
+}
+
+void seyrix_wm_set_layout_suspended(struct seyrix_window *window, bool suspended) {
+	(void)window;
+	(void)suspended;
+}
+
+void seyrix_wm_capture_floating(struct seyrix_window *window) {
+	(void)window;
+}
+
+
+void seyrix_workspace_record_focus(struct seyrix_server *server,
+		struct seyrix_window *window) {
+	(void)server;
+	(void)window;
+}
+
+void seyrix_decoration_set_fullscreen(struct seyrix_window *window, bool value) {
+	(void)window;
+	(void)value;
+}
+
+void seyrix_decoration_set_focused(struct seyrix_window *window, bool value) {
+	(void)window;
+	(void)value;
+}
+
+int seyrix_decoration_titlebar_height(const struct seyrix_window *window) {
+	(void)window;
+	return 0;
+}
+
+void seyrix_layer_shell_output_work_area(struct seyrix_server *server,
+		struct wlr_output *output, struct wlr_box *box) {
+	(void)server;
+	(void)output;
+	(void)box;
+}
+
+void seyrix_popup_dismiss_window(struct seyrix_window *window) {
+	(void)window;
 }
 
 struct wlr_scene_tree *wlr_scene_tree_create(struct wlr_scene_tree *parent) {
@@ -131,6 +191,7 @@ static void reset_fixture(struct seyrix_server *server,
 	workspace_forget_count = 0;
 	window_free_count = 0;
 	window_allocation = NULL;
+	calloc_count = 0;
 }
 
 static size_t descriptor_count(void) {

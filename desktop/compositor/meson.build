@@ -150,11 +150,12 @@ toplevel_lifecycle_failure_test = executable(
   files(
     '../../tests/compositor-toplevel-lifecycle-failure-test.c',
     'src/window.c',
+    'src/window-state.c',
   ),
   include_directories: ['src', '../common'],
   c_args: ['-DWLR_USE_UNSTABLE', '-DSEYRIX_FAULT_TESTING', '-ffunction-sections'],
   link_args: ['-Wl,--gc-sections', '-Wl,--wrap=calloc', '-Wl,--wrap=free'],
-  dependencies: [wlroots, wayland_server, xkbcommon],
+  dependencies: [wlroots, wayland_server, xkbcommon, pixman],
 )
 test('compositor toplevel lifecycle failure cleanup', toplevel_lifecycle_failure_test)
 
