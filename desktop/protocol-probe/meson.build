@@ -33,3 +33,12 @@ executable(
   install: true,
   install_dir: get_option('bindir'),
 )
+
+shm_pool_failure_test = executable(
+  'protocol-probe-shm-pool-failure-test',
+  files('../../tests/protocol-probe-shm-pool-failure-test.c'),
+  xdg_shell_header, xdg_shell_code,
+  xdg_decoration_header, xdg_decoration_code,
+  dependencies: wayland_client,
+)
+test('protocol probe shared-memory pool failure', shm_pool_failure_test)
