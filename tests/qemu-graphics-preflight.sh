@@ -8,8 +8,11 @@ qemu_graphics_required_support_files() {
       printf '%s\n' qemu-guest-helper.sh
       ;;
   esac
+  if [[ "$workflow" == phase2c ]]; then
+    printf '%s\n' qemu-panel-pixel-check.py
+  fi
   if [[ "$workflow" == phase2d3b ]]; then
-    printf '%s\n' settings-wayland-trace-collect.py
+    printf '%s\n' settings-wayland-trace-collect.py qemu-settings-page-check.py
   fi
   if [[ "$settings_trace_only" == 1 ]]; then
     printf '%s\n' \
