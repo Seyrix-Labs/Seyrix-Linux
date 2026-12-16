@@ -1,56 +1,68 @@
 # Seyrix-Linux
 
-Seyrix is an Arch Linux-based operating system under active development. Its current x86-64 development image is a live system built with Archiso. The desktop stack consists of a native C17 compositor built on Wayland and wlroots, plus one unified, configurable desktop shell. Seyrix is not production-ready, and QEMU results do not establish physical hardware compatibility.
-
-## Desktop
-
-The compositor manages Wayland surfaces, input, outputs, workspaces, and window state. The shell provides:
-
-- A configurable dock or taskbar with pinned and running applications.
-- An application launcher with search over visible XDG desktop entries.
-- A most-recently-used window switcher.
-- Four workspaces with visible selection controls.
-- Floating, Automatic Tiling, and Hybrid window-management modes. Hybrid is the default.
-
-The shell reads user configuration from $XDG_CONFIG_HOME/seyrix/shell.conf, or ~/.config/seyrix/shell.conf when XDG_CONFIG_HOME is unset. Dock auto-hide is not implemented, and there is no graphical settings editor yet.
+Seyrix-Linux is an x86-64 operating system in development. Its Arch Linux foundation uses the upstream Linux kernel through Arch's `linux` package, systemd, pacman, and Archiso. A native C17 compositor built on wlroots serves a Wayland-first desktop with a single configurable shell. Development prioritizes stability, security, maintainability, and measurable performance.
 
 ## Development status
 
-| Milestone | Status |
-|---|---|
-| Phase 1 — Arch Linux foundation | Complete: the live image passed UEFI boot, interactive login, system checks, and shutdown in QEMU. |
-| Phase 2A — Wayland graphics foundation | Complete: the Weston development session passed graphical QEMU input and shutdown checks. |
-| Phase 2B — native compositor | Complete: the C17 wlroots compositor passed its initial graphical acceptance. |
-| Phase 2B.1 — stability hardening | Acceptance incomplete. The campaign passed its boot and lifecycle checks, but the Mesa EGL LeakSanitizer finding and an earlier pre-userspace scheduler panic remain unresolved. |
-| Phase 2C — workspaces and functional stabilization | Acceptance incomplete. Functional progress and later regressions are recorded, while the wlroots/Mesa EGL sanitizer ownership question remains open. |
-| Phase 2D.1 — window management | Pass: Floating, Automatic Tiling, and Hybrid behavior passed the documented acceptance checks. |
-| Phase 2D.2 — unified desktop shell | Pass: local build and unit checks and the final graphical QEMU acceptance passed. The final campaign recorded ten graphical cold boots and two complete end-to-end passes. |
-| Phase 2D.3 | Upcoming; work has not started. |
+Phase 2D.2 is the latest historically accepted desktop milestone. Phase 0.1 selects its source as the development baseline and records fresh verification and outstanding work in the consolidation report. The documented Phase 2D.2 graphical QEMU acceptance applies to the image tested at the time. [Phase 2D.2 final integration](docs/phase2d2-final-integration-report.md) · [Phase 0.1 consolidation](docs/reports/phase-0.1-repository-consolidation.md)
 
-The Phase 2D.2 QEMU acceptance covered the shell, dock/taskbar, launcher, switcher, workspaces, inherited window management, shell recovery, shutdown, Weston fallback, and compositor cleanup. The report records the exact test boundaries and remaining sanitizer findings.
+| Area | Status |
+| --- | --- |
+| Window management | Floating, Automatic Tiling, and Hybrid modes. Hybrid is the default. The compositor maintains four workspaces and manages focus, input, outputs, and window state. |
+| Desktop shell | Configurable dock or taskbar, searchable XDG application launcher, most-recently-used window switcher, workspace controls, and wallpaper. Settings are read at startup from `${XDG_CONFIG_HOME:-$HOME/.config}/seyrix/shell.conf`. |
+| Settings and session supervisor | Experimental Phase 2D.3 work lives on separate development and recovery branches. Phase 2D.3B.5 acceptance remains **INCOMPLETE**, and Settings recovery has a recorded regression. |
+| Windows compatibility | The proposed Seyrix Windows Subsystem (SWS) is a future research investigation. |
 
-## Project limitations
+The development ISO uses a transient live root. Persistent installation, production authentication, an update and release process, Secure Boot policy, dock auto-hide, and a supported-hardware matrix remain open. Physical GPU acceleration is unverified. The Phase 2C.2 EGL lifecycle finding is unresolved, and separate stabilization work retains open ThreadSanitizer findings. The project-wide license is undecided. The copied Archiso profile and redistributed packages retain their upstream licensing. [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [EGL lifecycle findings](docs/phase2c2-report.md)
 
-Seyrix remains a development system. It has no production installer, supported-hardware matrix, or production release process. The minimal image does not include System Settings, a package manager, browser, or file manager. Dock auto-hide is also incomplete. Known Mesa/EGL and Fontconfig/Pango LeakSanitizer findings remain documented without suppression.
+## Repository structure
 
-The project has not selected a project-wide license. The Archiso profile retains its upstream GPL-3.0-or-later notice, and redistributed Arch packages retain their package license files.
+| Path | Contents |
+| --- | --- |
+| [`config/archiso/`](config/archiso/) | Archiso profile, boot configuration, package lists, and base system files |
+| [`config/compositor-overlay/`](config/compositor-overlay/) and [`config/graphics-overlay/`](config/graphics-overlay/) | Native Seyrix session and historical Weston reference session |
+| [`build/`](build/) | Native desktop and historical ISO build entry points |
+| [`desktop/compositor/`](desktop/compositor/) | Native C17 Wayland compositor |
+| [`desktop/shell/`](desktop/shell/) | Native C17 shell client, app catalog, and desktop controls |
+| [`desktop/common/`](desktop/common/) and [`desktop/protocol-probe/`](desktop/protocol-probe/) | Shared shell IPC definitions and Wayland test client |
+| [`tests/`](tests/) | Component, session, protocol, and QEMU regression checks |
+| [`docs/`](docs/), [`docs/reports/`](docs/reports/), and [`docs/evidence/`](docs/evidence/) | Architecture, planning, engineering reports, and historical evidence |
 
-## Documentation
+Experimental native applications and services remain on the Settings and stabilization branches listed in the consolidation report.
 
-- [Architecture overview](docs/architecture.md)
-- [Roadmap](docs/roadmap.md)
-- [Build guide](docs/build-guide.md)
-- [Boot architecture](docs/boot-architecture.md)
-- [Compositor architecture](docs/compositor-architecture.md)
-- [Compositor development guide](docs/compositor-development.md)
-- [Phase 1 report](docs/phase1-report.md)
-- [Phase 2A report](docs/phase2a-report.md)
-- [Phase 2B report](docs/phase2b-report.md)
-- [Phase 2B.1 report](docs/phase2b1-report.md)
-- [Phase 2C report](docs/phase2c-report.md)
-- [Phase 2C.1 report](docs/phase2c1-report.md)
-- [Phase 2C.2 report](docs/phase2c2-report.md)
-- [Phase 2D.1 report](docs/phase2d1-report.md)
-- [Phase 2D.2 Stage 1 report](docs/phase2d2-local-stage1-report.md)
-- [Phase 2D.2 graphical acceptance report](docs/phase2d2-local-stage2-report.md)
-- [Phase 2D.2 final integration report](docs/phase2d2-final-integration-report.md)
+## Build and test
+
+Use an Arch Linux development environment with a C compiler, Meson, Ninja, pkg-config, Wayland scanner, wlroots 0.20, Wayland and wlr protocol data, xkbcommon, and the shell's GLib/GIO, Cairo, Pango, and GDK-Pixbuf development libraries. From the repository root, build into fresh directories using an ordinary account.
+
+```sh
+(
+  set -e
+  build_root="$(mktemp -d)"
+  for component in compositor shell protocol-probe; do
+    meson setup "$build_root/$component" "desktop/$component" --wrap-mode=nofallback
+    meson compile -C "$build_root/$component"
+    meson test -C "$build_root/$component" --print-errorlogs
+  done
+)
+```
+
+The protocol probe participates in integration checks and defines no standalone Meson tests. The compositor and shell suites cover geometry, window policy, IPC, shell state and configuration, the application catalog, UI rendering, and session lock lifecycle.
+
+Use a disposable, privileged Arch builder for a development ISO.
+
+```sh
+bash build/build-phase2d2-iso.sh
+```
+
+Use a fresh output directory for each run. Set `SEYRIX_BUILD_ROOT`, `SEYRIX_QEMU_TEST_DIR`, and `SEYRIX_QEMU_GRAPHICS_DIR` to unused paths to retain the build, boot, and graphical evidence. The UEFI and graphical QEMU harnesses take the generated ISO as an argument.
+
+```sh
+bash tests/qemu-uefi.sh /path/to/seyrix.iso
+SEYRIX_QEMU_WORKFLOW=phase2d2 bash tests/qemu-graphics.sh /path/to/seyrix.iso
+```
+
+The full headless integration harness installs a temporary shell symlink under `/usr/bin` and requires root. Run it only in an authorized, disposable Arch environment. [Build guide](docs/build-guide.md) · [Compositor development](docs/compositor-development.md) · [Wayland testing](docs/wayland-testing.md) · [Historical graphical acceptance](docs/phase2d2-local-stage2-report.md)
+
+## Development workflow
+
+Branch from the Phase 0.1 development candidate identified in the handoff. Build and run relevant checks in isolated directories, record the source commit and results, and keep development images and machine-local material out of Git. Use separate branches for Settings, supervisor, and stabilization investigations until their acceptance checks pass. Preserve unresolved findings in each engineering report. [Agent instructions](AGENTS.md) · [Phase 0.0 assessment](docs/reports/phase-0.0-linux-foundation-assessment.md) · [Phase 0.1 handoff](docs/reports/phase-0.1-repository-consolidation.md)

@@ -1,32 +1,27 @@
-# Seyrix Linux roadmap
+# Seyrix-Linux roadmap
 
-Milestone status reflects the engineering reports and their stated acceptance criteria. Passing a development milestone does not mean that Seyrix is production-ready.
+Seyrix-Linux develops one native, configurable Wayland desktop on the Arch Linux foundation. The former dual Aero/Chroma direction is discontinued. The upstream Linux kernel, C17/wlroots compositor, and native shell are the development foundation. Project priorities are security, stability, maintainability, and measurable performance. [Architecture](architecture.md)
 
-## Current system
+## Milestones
 
-Seyrix is an Arch Linux-based operating system in development. The current desktop uses a native C17 Wayland compositor built on wlroots and one configurable shell. The shell provides a dock or taskbar, launcher, window switcher, and four workspaces. The compositor supports Floating, Automatic Tiling, and Hybrid window management.
+| Phase | Recorded status and scope |
+| --- | --- |
+| 1, 2A, 2B | **PASS** within the historical scope for Archiso UEFI boot, the Weston reference session, and initial native compositor acceptance. |
+| 2B.1 | **INCOMPLETE.** Boot and lifecycle checks passed. Mesa EGL LeakSanitizer and an earlier pre-userspace scheduler panic remain open. |
+| 2C through 2C.2 | **INCOMPLETE.** Workspace and interaction improvements are retained. The Mesa/wlroots EGL lifecycle allocation ownership remains unresolved. |
+| 2D.1 | **PASS** for the documented Floating, Automatic Tiling, and Hybrid window-management checks. |
+| 2D.2 | **PASS** for the historical shell integration and graphical QEMU campaign at the tested source and image. |
+| 2D.3 and 2D.3B.5 | **INCOMPLETE.** Separate branches contain the experimental Settings application, session supervisor, and diagnostics. Settings recovery has a recorded failure. |
+| Stabilization audits | **INCOMPLETE.** Separate branches retain compositor, protocol, harness, Settings, and supervisor work. ThreadSanitizer findings and runtime acceptance remain open. |
 
-## Milestone status
+The Phase 0.1 handoff records the fresh baseline results and identifies the recovery refs. [Phase 2D.1](phase2d1-report.md) · [Phase 2D.2 final integration](phase2d2-final-integration-report.md) · [Phase 0.1 handoff](reports/phase-0.1-repository-consolidation.md)
 
-| Phase | Status and scope |
-|---|---|
-| Phase 1 — Arch Linux foundation | Complete. Built an Archiso live image and verified UEFI boot, login, system checks, and shutdown in QEMU. |
-| Phase 2A — Wayland graphics foundation | Complete. Verified a graphical Weston session, input, return to tty1, and shutdown in QEMU. |
-| Phase 2B — native compositor | Complete. Introduced and graphically verified the native C17 wlroots compositor. |
-| Phase 2B.1 — stability hardening | Acceptance incomplete. Boot and lifecycle campaigns passed, while the Mesa EGL LeakSanitizer finding and the earlier pre-userspace scheduler panic remain unresolved. |
-| Phase 2C — workspace foundation and stabilization | Acceptance incomplete. Workspace and interaction work is documented, but Phase 2C, 2C.1, and 2C.2 reports retain an unresolved wlroots/Mesa EGL sanitizer ownership issue. |
-| Phase 2D.1 — window management | Pass. Floating, Automatic Tiling, and Hybrid modes and their documented regression checks passed. |
-| Phase 2D.2 — unified desktop shell | Pass. Local build and unit checks and final graphical QEMU acceptance passed. The acceptance report preserves test boundaries and remaining limitations. |
-| Phase 2D.3 | Upcoming. Work has not started. |
+## Next development assignment
 
-Each phase report records its own scope, evidence, and limits. In particular, later successful graphical checks do not close the earlier Phase 2B.1 or Phase 2C sanitizer findings.
+Build the Phase 0.1 candidate ISO and run the matching graphical QEMU acceptance in a disposable Arch builder. Then reproduce the Settings recovery regression on the preserved integration lineage in a disposable Arch environment. Pin the revision, native dependencies, and test image. Record the first failing assertion and separately run the baseline regression suite before proposing changes to the canonical branch. Preserve the missing snapshot-permission input and ThreadSanitizer findings as open until their specific checks have evidence. Carry forward the Phase 2C.2 EGL finding independently.
 
-## Phase 2D.3 — upcoming
+## Longer-term work
 
-Phase 2D.3 is the next planned milestone. Its requirements, implementation scope, and acceptance checks remain to be defined before work begins. No Phase 2D.3 implementation is included in this roadmap update.
+Define release authentication, recovery and persistent installation, Secure Boot, an update process, and a supported hardware matrix before release. Establish performance baselines on documented virtual and physical systems. Physical GPU acceleration requires separately authorized testing.
 
-## Project-wide work still needed
-
-The system remains under development and is not production-ready. A supported-hardware matrix, persistent installation and recovery design, production authentication, update and release model, Secure Boot policy, and project-wide licensing need separate decisions and evidence. The current minimal image has no graphical settings editor, package manager, browser, or file manager. Dock auto-hide is not implemented.
-
-See the [architecture overview](architecture.md), [Phase 2D.1 report](phase2d1-report.md), [Phase 2D.2 Stage 1 report](phase2d2-local-stage1-report.md), [Phase 2D.2 graphical acceptance report](phase2d2-local-stage2-report.md), and [Phase 2D.2 final integration report](phase2d2-final-integration-report.md) for the current system and verification record.
+The proposed **Seyrix Windows Subsystem (SWS)** is a future research effort for Windows application and installer compatibility. It has no implementation or finalized architecture. Start with measured compatibility and isolation requirements and make a separate decision before implementation. [SWS investigation scope](architecture.md#seyrix-windows-subsystem-research)
