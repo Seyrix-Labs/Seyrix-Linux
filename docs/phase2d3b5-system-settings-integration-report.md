@@ -2,7 +2,64 @@
 
 **Acceptance decision: INCOMPLETE**
 
-Phase 2D.3B remains unaccepted. In the latest 2026-11-08 focused 640×480 run, replacement Settings PID 2731 restored Input state and completed HELLO, snapshot, and subscription, but matching compositor records stop at peer acceptance, watch readiness, and dispatch. The live Wayland trace sidecar was not exported, so its completeness and attribution are **NOT VERIFIED**. The recovery gate is **INCOMPLETE**; no broader matrix or promotion was started. See the final logging candidate addendum below. Earlier GTK navigation evidence remains as recorded below; its root cause remains **UNKNOWN**.
+Phase 2D.3B remains unaccepted. The 2026-11-09 recovery run remains **FAIL / INCOMPLETE**. A later offline investigation confirmed that its report read an incomplete incremental buffer; the corrected matcher passes the focused offline regression and can read the responses from the retained export. No new build or QEMU recovery run was made, so runtime correction remains unverified. Earlier navigation and recovery evidence remains historical and is preserved below.
+
+
+## Builder lock checkpoint — 2026-11-11
+
+**Current result: INCOMPLETE.** Inspection identified the GCC 16 signedness operands: signed int category values decoded from GTK object data are compared with enum category_id at settings-window.c:985 and :1013. Category IDs are 0–5, so a cast after the existing range checks preserves the valid range and semantics. No source edit was made.
+
+The existing Arch builder VM did not boot. run-builder-vm.sh boot exited before guest startup because QEMU could not obtain the write lock on the existing builder.qcow2. The VM disk was not retried, reset, cloned, or modified. The host export exposes the Nov 9 build and recovery run; the Nov 10 failed-build log was not available outside the locked VM.
+
+KVM API availability PASSed (API 12). Settings unit/regression tests, client-trace collector regression, integrated render-trace regression, shell syntax checks, git diff --check, a fresh diagnostic ISO, and the focused locked 640×480 QEMU recovery test are NOT RUN. There is no new ISO checksum or guest acceptance result. Phase 2D.3B.5 remains INCOMPLETE.
+
+**Resume point:** identify or release the existing VM lock through its owner and inspect the Nov 10 build log; then apply the checked enum conversion and resume at the requested verification stage. Preserve all existing exports and the pre-existing dirty worktree.
+
+## Client IPC trace recovery follow-up — 2026-11-09
+
+**Earlier 2026-11-09 diagnostic run: fresh diagnostic build PASS; initial live IPC PASS; focused QEMU recovery gate FAIL / run INCOMPLETE. Current offline continuation: client-trace regression PASS; broader matrix NOT RUN. Phase 2D.3B.5 remains INCOMPLETE.** This addendum is the latest resume result and supersedes the 2026-11-08 client-trace checkpoint below without removing its historical evidence.
+
+### Source and diagnostic ISO
+
+- Source branch and revision: `codex/phase2d3b5-system-settings`, `c3b1eeb886cb0caf79da6b51015b3fe986590943`; source tree modified. Tracked patch SHA-256: `cfcbefec367dcf11b36963189cd89b9896d17934388d4b301928a06398097d55`.
+- Relevant files: `tests/qemu-guest-helper.sh`, `tests/settings-render-trace-regression.sh`, and new `tests/settings-recovery-client-trace-regression.sh`. The pre-existing untracked `docs/BAZZITE_DEVELOPMENT_SETUP.md` was preserved.
+- Focused client-trace offline regression: **PASS** (`prior_capture=FAIL corrected_capture=PASS pid_and_request_correlation=PASS`); run in the current offline continuation. Integrated Settings render-trace offline regression in the Arch VM: **PASS**; run during the earlier 2026-11-09 diagnostic work.
+- Diagnostic ISO: `seyrix-phase2d3b-2026.11.09-x86_64.iso`; SHA-256 `3611ef6e64fbd7ac33b41d2423c07ca30be479a8f0161257f35841997b9a5fff`. It was built with acceptance hooks and Settings render tracing enabled. The exported build manifest and evidence checksums verify. The ISO was not promoted.
+
+### One locked 640×480 recovery run
+
+The run ID is `qemu-graphics-client-trace-20261109T`; QEMU lock token `20261109T195120Z-14052-27351`. Settings IPC-only mode and Settings render tracing were enabled. The initial live GTK HELLO/snapshot/subscription stage **PASS**. After the compositor was killed, the supervised recovery stage **FAIL**; `run-result.txt` records **INCOMPLETE**, exit status 1. No retry or broader acceptance matrix was run after this failed gate.
+
+For replacement Settings PID 2744, the compositor log contains successful HELLO, snapshot, and subscription responses for requests 1/2/3. The retained timeout diagnostics also contain successful client-side HELLO response (`error=0 negotiated=1`), snapshot response (`response_to=2`, `error=0`, `snapshot=1`), and subscription response (`response_to=3`, `error=0`, `snapshot=1`, `subscribed=1`) for that same PID and request set. Despite those raw records, the recovery helper emitted `SETTINGS_IPC_CLIENT_RECOVERY pid=2744 hello=missing snapshot=missing subscription=missing`; `SETTINGS_SUPERVISOR_RECOVERY=failed`. The failed run reports `filtered_lines=30 total_log_lines=7146`. `settings_recovery_verify()` reads one line from `tail -F`, then performs process and grep checks before reading the next line. This is consistent with the incremental reader falling behind the high-volume log, but does not prove that explanation. The incremental capture/report did not accept the records, so the focused gate remains **FAIL**; no IPC protocol failure was established.
+
+Wayland sidecar collection and PID attribution **PASS**: `settings-wayland-trace-pid-2744.log`, 240,796 bytes, SHA-256 `238ea3fd0e40209229e4312f8a31206063051281fcb55f61eed3c193c6f0e799`.
+
+Host evidence is retained at `/home/quake/VirtualMachines/seyrix-phase2d3b5-builder/export/phase2d3b5-client-trace-20261109T194110Z/qemu-evidence/`; its `SHA256SUMS` verifies. The top-level build manifest also verifies. Run `run-result.txt` SHA-256: `60d202a198b7fbc3a8b8040bc8a9544970b85336bf76df78172469282c455a48`; `test.log` SHA-256: `7b2976d3e5fa0e1c810ad38260e8b5ab2db41779583bc523904ed70f07348d37`.
+
+### Collector investigation and offline correction — 2026-11-09
+
+**Finding: the report consumed an incomplete input.** The failed run's `SETTINGS_IPC_CLIENT_LOG_BEGIN` buffer for PID 2744 ends at the HELLO request write. The timeout diagnostics read the retained compositor log and contain the successful client HELLO response for request 1, snapshot response for request 2 (`response_to=2`, `error=0`, `snapshot=1`), and subscription response for request 3 (`response_to=3`, `error=0`, `snapshot=1`, `subscribed=1`). The compositor records contain matching successful responses for all three requests. The responses therefore existed in the log but were absent from the buffer used for the recovery decision; no client/compositor protocol failure is established.
+
+The baseline was line 3234 and the timeout log had 7146 lines. The cursor starts at `baseline + 1`; no log rotation, explicit `fresh` size cap, PID/request mismatch, or response-order dependency was found in the retained evidence. The loop reads one line before process checks and repeated log scans, so reader lag is plausible across the 3912 appended lines, but the export does not record cursor progress and does not prove lag as the specific reason those lines were absent. The verified failure mechanism is the report's reliance on the partial incremental `fresh` buffer instead of the complete log inspected by timeout diagnostics.
+
+The helper now correlates client responses by PID and request ID directly from `$compositor_log`; client IPC lines were removed from the incremental filter. The deterministic offline regression reproduces the observed PID 2744 split between an incomplete buffer and a complete log. It **PASS**es; shell syntax checks for the three touched scripts **PASS**; replay against the retained `expect-session.log` reports HELLO, snapshot, and subscription **passed**; `git diff --check` **PASS**. The bundle checksums verify. This shows the existing evidence can be evaluated by the corrected collector offline. It does not change the original run result or verify the modified harness in a new guest.
+
+### Current gate status and resumable checkpoint
+
+| Gate | Result | Evidence / limit |
+|---|---|---|
+| Focused client-trace offline regression | **PASS** | Reproduces the observed incomplete buffer/full-log split for PID 2744 and checks PID/request correlation. |
+| Corrected collector replay against retained export | **PASS** | `expect-session.log` yields all three client responses for PID 2744. |
+| Integrated Settings render-trace offline regression | **PASS** | Earlier 2026-11-09 diagnostic work in the dedicated Arch builder VM. |
+| Fresh diagnostic ISO and build manifest | **PASS** | Earlier 2026-11-09 diagnostic work; hooks and Settings render tracing enabled; ISO checksum above. |
+| Initial live HELLO/snapshot/subscription | **PASS** | Earlier 2026-11-09 QEMU run; same-PID client and compositor evidence. |
+| Post-crash recovery HELLO/snapshot/subscription report | **FAIL** | Incremental helper reports all three client responses missing although successful raw client and compositor records are in timeout diagnostics. |
+| Attributable Wayland sidecar retention | **PASS** | Sidecar hash and PID attribution recorded above. |
+| Focused recovery acceptance | **FAIL / INCOMPLETE** | Harness exit status 1; no retry after the failed gate. |
+| New focused recovery run with corrected helper | **NOT RUN** | No build or QEMU run in this continuation. |
+| Broader acceptance matrix | **NOT RUN** | Stopped after the focused gate failed. |
+
+**Resume point:** the offline false-negative is corrected in `tests/qemu-guest-helper.sh` and covered by `tests/settings-recovery-client-trace-regression.sh`. Before treating recovery as accepted, rebuild the diagnostic candidate and run one focused recovery gate with the corrected helper; this was not done here. Do not start the broader matrix from this checkpoint. Preserve the existing failed QEMU run and checksummed host export. No source merge, rebase, push, or ISO promotion was performed; phase status remains **INCOMPLETE**.
 
 ## 2026-11-03 storage and targeted navigation follow-up
 
@@ -938,3 +995,50 @@ The final focused 640×480 run is `/var/tmp/seyrix-linux/qemu-graphics-20261108T
 Replacement PID 2707 restored Input state, completed client IPC according to the guest-side trace, and produced compositor read/frame/request-dispatch/send records. The retained host `test.log` does not contain the matching client HELLO, snapshot, and subscription trace lines for PID 2707, so the matching client/server evidence gate remains **INCOMPLETE**. The IPC-only run result is also `INCOMPLETE` by design; exit status 0 means its targeted lifecycle campaign ended cleanly, not that the full acceptance gate passed. The sidecar collection gate passed. Six-category resolution coverage, cold boots, fallback, sanitizer reruns, and full lifecycle/security acceptance remain NOT RUN.
 
 The source tree still needs a focused offline check that requires the three matching client response events in the retained recovery log. Then build one fresh diagnostic ISO, run one bounded locked 640×480 recovery, and require matching client and compositor HELLO/snapshot/subscription evidence plus retained attributable sidecar evidence. Only after that focused gate passes should the remaining acceptance stages resume. Do not change IPC protocol behavior to satisfy logging.
+
+## GCC 16 signedness fix and focused recovery retest — 2026-11-11
+
+**Result: source fix PASS; offline verification PASS; fresh ISO build PASS; focused guest recovery PASS; full Phase 2D.3B.5 acceptance INCOMPLETE.**
+
+### Source change
+
+`category` is an `int` decoded with `GPOINTER_TO_INT`; valid category values are 0 through 5 and `CATEGORY_COUNT` is 6. `selected_category` is an `enum category_id`. At both affected comparisons, the existing bounds checks establish that `category` is valid before it is converted to the enum type. This removes GCC 16’s signedness diagnostic without changing category behavior or adding an unchecked cast. The Settings Meson command includes `-Wall -Wextra -Werror` and `werror=true`; no warning suppression or relaxed flags were added.
+
+### Offline verification
+
+| Check | Result | Evidence |
+|---|---|---|
+| GCC 16.2.1 Settings build | **PASS** | `verification-host/settings-build.log`; `settings-window.c` compiled. |
+| Settings unit tests | **PASS, 3/3** | IPC frame codec, snapshot model, client reconnect. |
+| Current-source client-trace collector regression | **PASS** | `verification-host/client-trace-regression-current.log`. |
+| Integrated render-trace regression | **PASS** | `verification-host/render-trace-regression-current.log`; includes Wayland collector and Tcl source-completeness assertions. |
+| Settings input regression | **PASS** | `verification-host/input-trace-regression-current.log`. |
+| Applicable Bash syntax and `git diff --check` | **PASS** | Commands completed with no diagnostics. |
+
+### Diagnostic ISO
+
+Exactly one fresh ISO was built in the dedicated Arch builder VM using GCC 16.2.1:
+
+- Build root: `/var/tmp/seyrix-linux/phase2d3b5-gcc16-20261111T164352Z`
+- ISO: `out/seyrix-phase2d3b-2026.11.11-x86_64.iso`
+- Size: 1,129,283,584 bytes
+- SHA-256: `45ee62d7f331e75b28a9f19ceddfde5e350d9ff59fe87cbd95faef73773322b5`
+- Provenance and complete logs: `/var/home/quake/VirtualMachines/seyrix-phase2d3b5-builder/export/phase2d3b5-gcc16-20261111T164352Z/`
+
+The exported ISO checksum and unified evidence manifest verify. The complete build log, package/tool versions, source commit/status, focused source patch, and offline test logs are retained there.
+
+### Focused 640×480 guest recovery
+
+One locked `phase2d3b` QEMU run used the new ISO, `640x480`, and `SEYRIX_QEMU_SETTINGS_IPC_ONLY=1`. The GTK display ran under the builder VM’s existing Xvfb. The retained screenshot header confirms 640×480.
+
+- **Compositor loss and Settings process replacement: PASS.** Compositor PID 642 was killed. Original Settings PID 2145 exited; the supervisor relaunched PID 2711, restored the saved Input category and geometry, and maintained a single Settings process.
+- **Authenticated IPC: PASS.** PID 2711 completed HELLO request 1, snapshot request 2, and subscription request 3; matching successful responses were found in the complete compositor log and client trace. `SETTINGS_IPC_CLIENT_RECOVERY` and `SETTINGS_SUPERVISOR_RECOVERY` both passed.
+- **Follow-on process recovery: PASS.** After PID 2711 was terminated, PID 14417 was launched. Its HELLO/snapshot/subscription replies matched requests 1/2/3. Intentional close stayed closed; explicit reopen launched PID 21445 and passed authenticated HELLO, snapshot, and subscription checks.
+- **Wayland sidecar attribution: PASS.** PID 2711: 247,752 bytes, SHA-256 `3c52bbc187660b1974141d300f5e5d7606ab09b241de5f5df57593bbe69bbc95`. PID 14417: 381,895 bytes, SHA-256 `8937e95886506a0ed6b7d04a35794f17bfbc1f79a40eb5cb8ddc24c614ab1e29`.
+- **Shutdown: PASS.** Compositor cleanup, guest clean shutdown, Expect exit, and QEMU exit all passed (exit status 0).
+
+The QEMU `run-result.txt` is **INCOMPLETE**, not a full acceptance pass: the scoped `IPC_ONLY` mode explicitly marks the remaining broad acceptance campaign incomplete. The requested targeted recovery stage is **PASS**; the broader matrix was not run. Full phase acceptance therefore remains **INCOMPLETE**.
+
+The complete retained `test.log`, `expect-session.log`, `serial.log`, screenshots, QEMU command/lock/process metadata, raw manifest, and Wayland sidecars are in `qemu-evidence/run/`. The root `SHA256SUMS` covers the host-readable evidence; `SHA256SUMS.9p-original` preserves the original VM-generated full manifest and its 9p copy at `verification/`. See `export-access-note.txt` for the host UID mapping and user-readable `verification-host/` copy.
+
+The runner’s generated metadata contains a generic “GTK on WSLg” label, while this run used `xvfb-run`; the actual command is recorded in `verification-host/source-provenance/qemu-context.txt`. The harness preflight also requires executable bits on four tracked `100644` files. They were temporarily enabled only in the isolated builder VM and restored after the run. The original November 10 failure log was not present in retained build roots. No source changes beyond the two checked enum comparisons, no broad acceptance matrix, and no merge, rebase, push, or ISO promotion were made.

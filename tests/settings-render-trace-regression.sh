@@ -911,6 +911,8 @@ compositor = (root / "desktop/compositor/src/settings-control.c").read_text()
 supervisor = (root / "desktop/session-supervisor/main.c").read_text()
 launch = (root / "tests/qemu-graphics.exp").read_text()
 helper = (root / "tests/qemu-guest-helper.sh").read_text()
+verify = helper.split("settings_recovery_verify() {", 1)[1].split("\nsettings_recovery_exhaust_budget() {", 1)[0]
+verify_compact = " ".join(verify.replace("\\\n", " ").split())
 for token in ("SEYRIX_SETTINGS_IPC_TRACE", '"hello-begin"', '"serialized"',
               '"write-result"', '"read-result"', '"frame-decoded"',
               '"hello-response"', '"state-response"'):
@@ -939,6 +941,12 @@ assert '*"Settings endpoint "*' in helper
 assert '"$compositor_log" | grep -F "pid=$pid "' in helper
 assert 'settings_wayland_trace_export "$pid"' in helper
 assert "SETTINGS_IPC_SERVER_LOG_BEGIN" in helper
+assert "SETTINGS_IPC_CLIENT_LOG_BEGIN pid=%s" in helper
+assert "SETTINGS_IPC_CLIENT_RECOVERY pid=%s hello=%s snapshot=%s subscription=%s" in helper
+assert '*"SETTINGS_IPC_CLIENT "*)' not in verify
+assert 'settings_recovery_client_trace_report "$compositor_log"' in verify_compact
+assert 'settings_recovery_client_trace_report "$fresh"' not in verify_compact
+assert '"$client_trace_ready" == 1' in verify
 assert 'source=client-stderr pid=$pid ' in helper
 assert 'diagnostic_compositor_stderr' in helper and 'diagnostic_manager_stderr' in helper
 collector = (root / "tests/settings-wayland-trace-collect.py").read_text()
@@ -948,6 +956,7 @@ for token in ("SETTINGS_WAYLAND_TRACE_EXPORT_BEGIN", "hashlib.sha256(payload)",
 print("SETTINGS_IPC_DIAGNOSTIC_INSTRUMENTATION=PASS")
 PY
 echo "PASS: Settings recovery checks production manager, new process, readiness, state restore, singleton, IPC, bounded retries, and close behavior"
+bash "$script_dir/settings-recovery-client-trace-regression.sh"
 bash "$script_dir/settings-wayland-trace-collect-test.sh"
 tclsh "$script_dir/settings-render-trace-tcl-completeness.tcl" \
   "$script_dir/qemu-graphics.exp" \
