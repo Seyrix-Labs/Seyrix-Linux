@@ -129,7 +129,7 @@ The candidate was prepared in `/home/quake/.codex/worktrees/phase-0.1/Seyrix-Lin
 
 ## 13. GitHub synchronization
 
-The configured fetch and push URL is `https://github.com/Andrew281003/Seyrix-Linux.git`. GitHub resolves that URL to `Seyrix-Labs/Seyrix-Linux` and reported `ADMIN` access for the authenticated viewer. The refreshed default branch was `main`. Fourteen development and recovery refs were pushed via the configured URL and verified with fresh GitHub ref listing. Phase 2D.2 was fast-forwarded from `d73e7385d1d2a17b1ca4e5129a644f8e389ec6bf` to `e05c66f0913c37a9009f5dafbd45e1326fef4cd1`. GitHub confirmed that the default branch and the remote Phase 2D.1 merge retained their pre-push tips. The final candidate receipt is added after the handoff push.
+The configured fetch and push URL is `https://github.com/Andrew281003/Seyrix-Linux.git`. GitHub resolves that URL to `Seyrix-Labs/Seyrix-Linux` and reported `ADMIN` access for the authenticated viewer. The refreshed default branch was `main`. Fourteen development and recovery refs were pushed via the configured URL and verified with fresh GitHub ref listing. Phase 2D.2 was fast-forwarded from `d73e7385d1d2a17b1ca4e5129a644f8e389ec6bf` to `e05c66f0913c37a9009f5dafbd45e1326fef4cd1`. GitHub confirmed that the default branch and the remote Phase 2D.1 merge retained their pre-push tips. GitHub advertised the initial report-bearing candidate at `a39d143daac6e5ccca98ac831c29a66f00e19292`. Its Contents API returned the handoff blob `89d3a493d9a7820ea2828344170777bf7ccba28a`, matching the local Git object. The follow-up commit records this receipt. [Verified handoff snapshot](https://github.com/Seyrix-Labs/Seyrix-Linux/blob/a39d143daac6e5ccca98ac831c29a66f00e19292/docs/reports/phase-0.1-repository-consolidation.md)
 
 ## 14. Exact remote branch names and commit identifiers
 
@@ -140,6 +140,7 @@ Remote branch heads confirmed by GitHub after the development and recovery pushe
 | `audit/comprehensive-stabilization` | `13ff66099b43d9114b724150e17d689c4076da32` |
 | `audit/preservation/settings-integration-5fd06c1` | `e2e9308fbd378a736c876d784ebb6b641c3adab0` |
 | `audit/runtime-pass5` | `28ec0b11faf4e278607968c5f622fecbc142a063` |
+| `codex/phase-0.1-development` (verified handoff snapshot) | `a39d143daac6e5ccca98ac831c29a66f00e19292` |
 | `codex/phase2d2-graphical-qemu-acceptance` | `fcb6650ad4de5417ce02d8b95ec7de16a6e27692` |
 | `codex/phase2d3b-rendering-diagnostics` | `68f2dc6aa3968889239fddcb030a258e6add1c7d` |
 | `codex/phase2d3b5-smp-investigation` | `f492c8cf44ac4ee44cad485f265d3fbc9c9dc615` |
