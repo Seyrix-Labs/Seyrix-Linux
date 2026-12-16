@@ -1,6 +1,6 @@
 # Comprehensive Audit Ledger
 
-**Status:** INCOMPLETE — Pass 4 extends compositor `handle_new_toplevel()` fault injection, fixes a missing xdg close request, reproduces and attributes the 1,254-byte EGL-path leak, runs all four parser fuzz targets for 601 seconds each with coverage, and verifies supervisor saturation recovery and snapshot wrapper integrity in the detached integration tree. Offline matrices and focused regressions mostly PASS. Two early partial-server-init failure points are covered; later init ordinals and broad syscall injection remain NOT RUN. Runtime verification, ISO generation, and protected acceptance remain NOT RUN. The app TSan shell subset has an observed 3/5 FAIL in external-library internals.
+**Status:** INCOMPLETE — Pass 5. Pass 4 compositor corrections and regressions were adapted into a separate runtime worktree based on `e2e9308`; at the latest source revision GCC/Clang compositor suites pass 12/12, with shell 5/5, Settings 3/3, supervisor 4/4, and protocol probe 1/1 also passing. ISO generation is blocked by denied `/proc` mount inside pacstrap's isolated chroot; no ISO or runtime evidence exists. Direct NVIDIA EGL/libdbus LSan remains FAIL (1,254 bytes), and shell TSan remains FAIL 3/5 with unresolved attribution. Release readiness is NOT READY; protected acceptance is NOT RUN.
 
 ## Baseline and isolation
 
@@ -238,7 +238,84 @@ Codex Security Standard scan completed for baseline `9e81c43` with four findings
 ## Resume checklist
 
 1. Continue independent review of integration head `e2e9308`; preservation ref `audit/preservation/settings-integration-5fd06c1` now points there and ensure the worktree remains detached from the protected Settings branch.
-2. Extend compositor injection to later `seyrix_server_init()` failure ordinals, remaining listener types, fd exhaustion, mmap/shared-memory variants, EINTR/EAGAIN, short reads/writes, and fork/exec. Actual toplevel cleanup and two early partial-init points already have regressions.
+2. Extend compositor injection to later `seyrix_server_init()` failure ordinals, Settings listener lifecycle, fd exhaustion, EINTR/EAGAIN, short reads/writes, and fork/exec. Toplevel cleanup, two early partial-init points, and protocol-probe `mkstemp`/`ftruncate`/`mmap`/pool failures now have regressions.
 3. Investigate the observed shell-app TSan 3/5 FAIL using the retained external-library stack reports; do not suppress it without evidence. Fuzzing met the 10-minute target for four parser/path surfaces, but file-backed and process/control paths remain uncovered.
 4. Maintain source-derived snapshot checks in the disposable integration tree; do not invoke the protected launcher or alter the protected candidate.
-5. Keep release generation blocked without a valid private policy; no ISO/QEMU runtime campaign or protected acceptance action has been authorized.
+5. Keep release generation blocked without a valid private policy. Pass 5 runtime work was explicitly authorized, but ISO generation is currently blocked by denied chroot mounts; resume in an isolated build environment that supports Archiso's pacstrap mount operations. Run only disposable, network-disabled QEMU tests and leave protected acceptance NOT RUN.
+
+## Pass 5 runtime checkpoint — 2026-11-25
+
+### Candidate and integration gate
+
+- Runtime worktree: `/var/tmp/seyrix-pass5-runtime-worktree`, branch `audit/runtime-pass5`, based on preserved integration revision `e2e9308fbd378a736c876d784ebb6b641c3adab0`.
+- Current HEAD `af5a35b3cd2e4393e77b197ed1255186cc05051c` is retained by `audit/runtime-pass5-candidate`.
+- Local commits: `0b067087705775cc8bfb4ff895d9f6e06e78f045` adapts xdg close signaling and adds full toplevel lifecycle, partial server-init, and file-backed WM configuration regressions; `1befb754ed46b22031ed1a73c0ac589f2c398eb2` records isolated build tool provenance; `700bf9093870327fb5a145abc27be567de39e543` expands shared-memory fault injection across `mkstemp`, `ftruncate`, `mmap`, and pool creation; `af5a35b3cd2e4393e77b197ed1255186cc05051c` adds a Settings-control listener initialization regression.
+- GCC 1/1, Clang 1/1, and GCC ASan+UBSan+LSan 1/1 pass for the shared-memory fault regression. The listener regression injects socket/EMFILE, bind/EADDRINUSE, fchmodat/EACCES, listen/EOPNOTSUPP, and `wl_event_loop_add_fd` failures; it checks endpoint cleanup and descriptor baseline, then successful recovery and shutdown. Its GCC and Clang compositor suites pass 12/12; the changed target passes GCC ASan+UBSan+LSan 1/1 and GCC TSan 1/1. Other gate coverage includes xdg close on scene failure, full toplevel state-allocation failure cleanup, partial-init cleanup including process-group anchor, and WM config path discovery/file load-save/directory creation. No protected branch or historical acceptance artifact was changed.
+
+### Build outcome and offline matrix
+
+Dependency provenance is `/var/tmp/seyrix-pass5-artifacts/dependency-provenance.txt`; checksums for 269 signature-verified package archives are `/var/tmp/seyrix-pass5-deps/packages.sha256`. The disposable image configuration was development profile with QEMU acceptance hooks disabled. Release policy fail-closed evidence is `/var/tmp/seyrix-pass5-artifacts/release-policy-probe.log`. The host had 24 CPUs and 62 GiB RAM (50 GiB available at the later check); `/var/tmp` had 931 GiB total and 701 GiB available. Dedicated `/var/tmp/seyrix-pass5-{build,artifacts,runtime,tmp}` directories were mode 0700 and owned by UID 1000. The final process check found no QEMU or mkarchiso process; QEMU was never launched.
+
+The supported build was attempted with separate artifact/build roots. Initial single-UID namespace failed to represent guest UID 1000. With explicit UID/GID mappings, Archiso reached pacstrap but the environment denied mounting `/proc` in the chroot. Final attempt log: `/var/tmp/seyrix-pass5-artifacts/build-final-mapped-1befb75/build.log`; earlier final-revision attempt: `/var/tmp/seyrix-pass5-artifacts/build-final-1befb75`. **No ISO was produced; no ISO SHA-256 or runtime candidate artifact exists. QEMU was not launched.**
+
+| Integrated suite | GCC | Clang | Log directory |
+| --- | --- | --- | --- |
+| Compositor | PASS 12/12 | PASS 12/12 | `/var/tmp/seyrix-pass5-artifacts/compositor-listener-gcc/meson-logs/testlog.txt`, `/var/tmp/seyrix-pass5-artifacts/compositor-listener-clang/meson-logs/testlog.txt` |
+| Shell | PASS 5/5 | PASS 5/5 | `gcc-shell`, `clang-shell` |
+| Settings | PASS 3/3 | PASS 3/3 | `gcc-settings`, `clang-settings` |
+| Session supervisor | PASS 4/4 | PASS 4/4 | `gcc-session-supervisor`, `clang-session-supervisor` |
+| Protocol probe | PASS 1/1 | PASS 1/1 | `/var/tmp/seyrix-pass5-build/gcc-protocol-probe/meson-logs/testlog.txt`, `/var/tmp/seyrix-pass5-build/clang-protocol-probe/meson-logs/testlog.txt`; fresh fault regression at `/var/tmp/seyrix-pass5-artifacts/protocol-gcc` and `protocol-clang` |
+
+GCC ASan+UBSan/LSan: protocol probe 1/1, shell 5/5, Settings 3/3, supervisor 4/4 PASS; compositor 10/11 because the direct EGL lifecycle test reports 1,254 bytes in libdbus allocations reached through NVIDIA EGL. This separate FAIL is logged at `/var/tmp/seyrix-pass5-build/gcc-asan-compositor/meson-logs/testlog.txt`. GCC TSan: compositor 11/11, protocol probe 1/1, Settings 3/3, supervisor 4/4 PASS; shell 3/5 FAIL, with catalog and UI exiting 66 and GLib/GIO/Pango/Fontconfig reports. Attribution remains unresolved; no broad suppressions were added. Log: `/var/tmp/seyrix-pass5-build/gcc-tsan-shell/meson-logs/testlog.txt`.
+
+Build-profile, QEMU lock, run-identity, and 17-case retention regressions PASS. Bash syntax and whitespace validation passed for the builder metadata change. ShellCheck was NOT RUN in this checkpoint because its executable was not found in the attempted isolated path.
+
+The final `scan-build --status-bugs` run over the full compositor build, including the listener regression, reported no bugs. Output path was `/var/tmp/seyrix-pass5-artifacts/clang-scan-final-results/2026-11-25-221031-705075-1`; scan-build removed the empty report directory. The fresh shared-memory regression at commit `700bf90` passes GCC 1/1, Clang 1/1, and GCC ASan+UBSan+LSan 1/1.
+
+Independent TSan controls are under `/var/tmp/seyrix-pass5-runtime/tsan-controls`. A minimal GTask reproduces a GLib queue warning. A standalone Pango/Cairo control reproduces GLib and `libpangoft2`/Fontconfig reports. These results support dependency-side report paths but do not prove a library defect or rule out application-side contribution. The shell TSan 3/5 FAIL remains unresolved. The new listener target passes GCC ASan+UBSan+LSan 1/1 and GCC TSan 1/1 at commit `af5a35b`.
+
+### Runtime scope and statuses
+
+BIOS/UEFI boot, normal shutdown, repeated cold boot, interrupted startup, desktop service startup, graphical interaction, supported display sizes (640×480, 800×600, 1280×720, 1920×1080), software/virtual GPU presentation, guest Settings recovery, control queue saturation/expiry, guest descriptor cleanup, and the 60-minute endurance campaign are all **NOT RUN** because no ISO exists. Runtime logs, screenshots, and measurements do not exist. Further failure injection remains **INCOMPLETE**: later compositor initialization stages, descriptor exhaustion, accept/read/write EINTR/EAGAIN and short I/O, and fork/exec failures remain open. Settings-control listener initialization failures and shared-memory `mkstemp`/`ftruncate`/`mmap`/pool failures are now covered.
+
+- Offline stabilization: **INCOMPLETE**.
+- Runtime readiness: **NOT VERIFIED**.
+- Release readiness: **NOT READY**.
+- Protected acceptance: **NOT RUN** (launcher and historical evidence untouched).
+
+Resume with an isolated environment that supports the chroot mount operations required by Archiso, rebuild the exact recorded source revision, and run disposable QEMU with networking disabled. Continue TSan and NVIDIA EGL/libdbus investigations separately. Do not label offline suite results as runtime results or reuse historical acceptance evidence.
+
+## Pass 5 finite stabilization exit gates
+
+These gates define a bounded development-foundation acceptance target, not exhaustive proof of an OS-wide absence of defects. All are mandatory and must reference one canonical source revision; any missing evidence means INCOMPLETE.
+
+1. **Reproducible development ISO — NOT RUN / BLOCKED:** two independent clean builds from the same full source revision, development profile, dependency provenance, and configuration; valid outputs with identical SHA-256. Preserve manifests, logs, and hashes. No release policy or release ISO is implied.
+2. **BIOS and UEFI boot — NOT RUN:** three successful cold starts each under SeaBIOS and OVMF, disposable QEMU, networking disabled; record boot and shutdown evidence.
+3. **Graphical session — NOT RUN:** three consecutive starts per firmware reach compositor, shell, and Settings supervisor readiness within 120 seconds without crashes or fatal errors.
+4. **Core window management — NOT RUN:** successful launch/map, focus, move, resize, maximize, fullscreen, close, workspace switch, and transient/dialog placement on each firmware path.
+5. **Settings recovery — NOT RUN:** three forced service-stop/recovery cycles plus one queue saturation/expiry and disconnect-cleanup cycle, with responsive control plane and no stale descriptors.
+6. **Endurance — NOT RUN:** 60 continuous minutes of graphical use and repeated operations, one-minute samples after 5-minute warm-up; no crash/hang, final FD count at most two above warm-up, and per-process RSS growth no more than max(10%, 32 MiB).
+7. **Confirmed application defects — INCOMPLETE:** no open confirmed Critical or High Seyrix application defect. Close with reproducer-backed fix/regression or documented counterevidence and review.
+8. **Sanitizer disposition — INCOMPLETE:** inventory every signature and evidence. Allow at most two focused reproduction/control rounds plus one independent review, then record fix, substantiated dependency finding/mitigation, or named-owner residual with impact/rationale/review date. Never label unsupported findings harmless or suppress to force PASS. NVIDIA EGL/libdbus LSan 1,254 bytes and shell TSan 3/5 remain FAIL/unresolved; controls do not yet prove dependency ownership.
+9. **Risk-ranked fault injection — INCOMPLETE:** deterministic coverage for every Critical/High scenario plus the ten highest-ranked Medium scenarios; retain a ranked matrix. Lower-risk deferrals require reason, owner, and revisit trigger. Open Critical/High scenarios require a regression or documented verified control.
+10. **Canonical source and controlled acceptance — NOT RUN:** final clean full SHA with candidate tag, build/dependency manifest, ISO hash, and all logs/evidence bound together and independently reviewed. Protected acceptance stays separate and requires explicit operator authorization; no merge, push, promotion, or overwrite of historical evidence.
+
+The immediate builder action needs operator provisioning: the current Arch host runs UID 1000 with `CapEff=0`; `unshare --user --map-root-user --mount` works, but host `mkarchiso` and `pacstrap` are absent. The mapped build attempt reached pacstrap and failed mounting `/proc` (`permission denied`). Provide a project-compatible privileged Linux builder or VM with Archiso/pacstrap and working chroot mounts, then resume using isolated roots and the development profile. Existing evidence under `/var/tmp/seyrix-pass5-*` must be retained. Do not repeat the denied host attempt or report this blocker as resolved without a successful build.
+
+The preliminary Phase 2D.4 proposal is preserved for later implementation after stabilization: C17/wlroots; GTK4 ordinary app interfaces; Cairo/Pango shell rendering; versioned centralized Seyrix Aero tokens; build-time styling adapters; frame-synchronized compositor animations; no Chroma theme, custom GUI toolkit, or wholesale language migration. Phase 2D.4 remains deferred.
+
+## Pass 5 native Arch host checkpoint — 2026-11-26
+
+- Verified the retained source worktree `/var/tmp/seyrix-pass5-runtime-worktree` is clean at `af5a35b3cd2e4393e77b197ed1255186cc05051c`.
+- The current machine is native Arch Linux. `archiso 92-1`, `arch-install-scripts 32-1`, and `/usr/bin/mkarchiso` are present. Meson, `wlroots0.20`, `wlr-protocols`, QEMU system x86, OVMF, and Expect are not installed; their package records are available from configured `extra`.
+- `/var/tmp` is Btrfs with 745,937,227,776 bytes available at inspection. Existing `/var/tmp/seyrix-pass5-*` artifacts were preserved. No package installation occurred.
+- The earlier restricted user-namespace `/proc` mount failure remains historical evidence; it was not rerun or recategorized.
+- Isolated mount/chroot preflight: **NOT RUN**, pending operator execution in a regular terminal. ISO build: **NOT RUN**, pending dependency provisioning and successful preflight. No ISO or runtime evidence exists from this checkpoint. Protected acceptance: **NOT RUN**.
+
+## Pass 5 POSIX feature-test fix — 2026-11-26
+
+- Clean GCC 16.2.1 / Meson 1.12.1 release build reproduced a compile failure in `compositor-window-scene-refs-test`: production `desktop/compositor/src/window.c` uses `clock_gettime(CLOCK_MONOTONIC)` after including `<time.h>`, but that C17/Werror test target lacked the project's `-D_POSIX_C_SOURCE=200809L`. The production executable and `compositor-toplevel-lifecycle-failure-test`, the other targets compiling `src/window.c`, already had the macro.
+- Fix was limited to adding `-D_POSIX_C_SOURCE=200809L` to `window_scene_refs_test` `c_args` in `desktop/compositor/meson.build`.
+- Fresh release compositor build and Meson suite: **PASS 12/12**, `qemu_acceptance_hooks=false`. Reproduction: `/var/tmp/seyrix-pass5-window-scene-repro-20261126T211000Z`; verification: `/var/tmp/seyrix-pass5-window-scene-verify-20261126T211500Z`.
+- New clean source commit: `28ec0b11faf4e278607968c5f622fecbc142a063`, annotated candidate tag `audit/runtime-pass5-candidate-af5a35b3-posixfix`. The original `audit/runtime-pass5-candidate` remains unchanged at `af5a35b3cd2e4393e77b197ed1255186cc05051c`.
+- No ISO build or QEMU runtime has occurred for the fix. Preserve earlier failed-build logs and evidence. The next build must be tied to the new commit/tag; protected acceptance remains **NOT RUN**.
