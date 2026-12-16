@@ -182,7 +182,7 @@ finish_graphics_run() {
     cp -- "$SEYRIX_QEMU_LOCK_OWNER_FILE" "$run_dir/qemu-lock-owner.txt"
   fi
   if [[ -f "$run_dir/test.log" ]]; then
-    sed -nE 's/^(SEYRIX-USER# )?(STAGE_BEGIN |STAGE_RESULT )/\2/p' "$run_dir/test.log" \
+    sed -nE 's/^(SEYRIX-USER# )*(STAGE_BEGIN |STAGE_RESULT )/\2/p' "$run_dir/test.log" \
       > "$run_dir/stage-results.log" || true
   else
     : > "$run_dir/stage-results.log"

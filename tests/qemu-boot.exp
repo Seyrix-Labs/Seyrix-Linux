@@ -32,6 +32,15 @@ log_file -noappend $serial_log
 log_user 1
 set boot_started [clock milliseconds]
 
+proc stage_begin {name timeout_s} {
+	set utc [clock format [clock seconds] -gmt 1 -format %Y-%m-%dT%H:%M:%SZ]
+	puts "STAGE_BEGIN name={$name} utc=$utc timeout_s=$timeout_s"
+}
+
+proc stage_pass {name} {
+	puts "STAGE_RESULT name={$name} result=PASS"
+}
+
 proc qemu_cmdline {pid} {
 	set path "/proc/$pid/cmdline"
 	if {![file readable $path] || [catch {set channel [open $path r]}]} {
@@ -118,6 +127,7 @@ puts $pid_channel $qemu_pid
 close $pid_channel
 puts "QEMU_PID=$qemu_pid"
 
+stage_begin {firmware and kernel reach the serial login prompt} 360
 expect {
     -re {seyrix-dev login:} {
         set boot_ms [expr {[clock milliseconds] - $boot_started}]
@@ -132,7 +142,9 @@ expect {
         exit 1
     }
 }
+stage_pass {firmware and kernel reach the serial login prompt}
 
+stage_begin {root console login succeeds} 360
 send -- "root\r"
 expect {
     -re {Password:} {
@@ -149,6 +161,7 @@ expect {
         exit 1
     }
 }
+stage_pass {root console login succeeds}
 
 send -- "stty -echo; export PS1='SEYRIX-ROOT# '\r"
 expect {
@@ -164,6 +177,7 @@ expect {
 }
 
 set verification_command {printf 'SEYRIX_CHECK_BEGIN\n'; printf 'LOGIN_USER='; id -un; printf 'KERNEL='; uname -r; printf 'ROOT_FS='; findmnt -n -o FSTYPE /; printf 'PID1='; ps -p 1 -o comm= | tr -d ' '; printf 'SYSTEMD='; systemctl is-system-running; printf 'NETWORKD='; systemctl is-active systemd-networkd; printf 'RESOLVED='; systemctl is-active systemd-resolved; printf 'IP_ADDR='; ip -4 -o addr show scope global | awk 'NR == 1 {print $4}'; printf 'MEM_TOTAL_KB='; awk '/MemTotal/ { print $2 }' /proc/meminfo; printf 'MEM_AVAILABLE_KB='; awk '/MemAvailable/ { print $2 }' /proc/meminfo; printf 'RUNNING_SERVICES='; systemctl list-units --type=service --state=running --no-legend | wc -l; printf 'PACKAGE_COUNT='; pacman --config /dev/null -Q | wc -l; printf 'PCI_DEVICE='; lspci -nn | head -1; printf 'USB_DEVICE='; lsusb | head -1; printf 'SEYRIX_CHECK_END\n'}
+stage_begin {live system and device checks pass} 360
 send -- "$verification_command\r"
 
 foreach {label pattern} {
@@ -193,8 +207,10 @@ foreach {label pattern} {
         }
     }
 }
+stage_pass {live system and device checks pass}
 
 set timeout 60
+stage_begin {guest shuts down cleanly} 60
 send -- "systemctl poweroff\r"
 expect {
     eof {}
@@ -211,3 +227,4 @@ if {$qemu_exit != 0} {
 }
 
 puts "CLEAN_SHUTDOWN=passed"
+stage_pass {guest shuts down cleanly}

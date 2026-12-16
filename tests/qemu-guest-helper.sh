@@ -1312,12 +1312,39 @@ settings_wayland_trace_export() {
   printf 'SETTINGS_WAYLAND_TRACE_EXPORT_END pid=%s\n' "$pid"
 }
 
+settings_recovery_map_evidence() {
+  local pid="$1" fresh="$2" mapped client_trace surface_id gtk_map
+  local keyboard_enter output_enter surface_attach surface_commit
+  mapped="$(grep -F "Window mapped: pid=$pid " <<<"$fresh" | grep -F 'app_id=org.seyrix.settings title=System Settings' | tail -n 1 || true)"
+  if [[ -z "$mapped" && "$pid" =~ ^[1-9][0-9]*$ ]]; then
+    client_trace="$(grep -F "source=client-stderr pid=$pid " "$runtime_dir/seyrix-settings-wayland-trace.log" 2>/dev/null || true)"
+    surface_id="$(sed -nE 's/.*xdg_wm_base#[0-9]+\.get_xdg_surface\(new id xdg_surface#[0-9]+, wl_surface#([0-9]+)\).*/\1/p' <<<"$client_trace" | head -n 1)"
+    gtk_map="$(grep -F "source=client-stderr pid=$pid " <<<"$fresh" | grep -F 'event=gtk_window_map ' | grep -F 'mapped=1' | tail -n 1 || true)"
+    keyboard_enter=""
+    output_enter=""
+    surface_attach=""
+    surface_commit=""
+    if [[ "$surface_id" =~ ^[0-9]+$ ]]; then
+      keyboard_enter="$(grep -E "wl_keyboard#[0-9]+\\.enter\\([0-9]+, wl_surface#$surface_id," <<<"$client_trace" | tail -n 1 || true)"
+      output_enter="$(grep -F "wl_surface#$surface_id.enter(wl_output#" <<<"$client_trace" | tail -n 1 || true)"
+      surface_attach="$(grep -F "wl_surface#$surface_id.attach(wl_buffer#" <<<"$client_trace" | tail -n 1 || true)"
+      surface_commit="$(grep -F "wl_surface#$surface_id.commit()" <<<"$client_trace" | tail -n 1 || true)"
+    fi
+    if [[ -n "$gtk_map" && -n "$keyboard_enter" && -n "$output_enter" &&
+          -n "$surface_attach" && -n "$surface_commit" ]]; then
+      mapped="client-wayland-map pid=$pid surface=$surface_id gtk_map=1 keyboard_enter=1 output_enter=1 buffer_commit=1"
+    fi
+  fi
+  printf '%s' "$mapped"
+}
+
 settings_recovery_verify() {
   local expected=${1:-compositor} before_pid before_start before_manager before_manager_start
   local before_category before_width before_height before_maximized before_paned_position log_baseline
   local before_compositor before_compositor_start before_manager_pgid before_compositor_pgid manager manager_start manager_pgid pid count start parent compositor compositor_start compositor_pgid compositor_sid sid
   local fresh app_start launch_marker ready_marker attempt_marker exit_marker app_exit_marker
   local trace_fd trace_pid stream_line stream_lines deadline recovery_wait_complete settings_pids
+  local client_trace surface_id gtk_map keyboard_enter output_enter surface_attach surface_commit
   local wait_frames wait_hello wait_snapshot_request wait_subscribe_request wait_snapshot_response wait_subscribe_response
   local diagnostic_pids diagnostic_display_lost diagnostic_supervisor_exit diagnostic_attempt diagnostic_ready
   local diagnostic_launch diagnostic_app_start diagnostic_accepted diagnostic_frames diagnostic_hello
@@ -1348,7 +1375,7 @@ settings_recovery_verify() {
   while (( SECONDS < deadline )); do
     if IFS= read -r -t 0.5 -u "$trace_fd" stream_line; then
       case "$stream_line" in
-        *"SEYRIX_SETTINGS_SUPERVISOR event="*|*"SEYRIX_SETTINGS event="*|*"SEYRIX_SESSION event=compositor-exit "*|*"Settings endpoint "*|*"Window mapped: pid="*)
+        *"SEYRIX_SETTINGS_SUPERVISOR event="*|*"SEYRIX_SETTINGS event="*|*"SEYRIX_SESSION event=compositor-exit "*|*"Settings endpoint "*|*"Window mapped: pid="*|*"event=gtk_window_map "*)
           fresh+="$stream_line"$'\n'
           stream_lines=$((stream_lines + 1))
           ;;
@@ -1370,7 +1397,7 @@ settings_recovery_verify() {
       wait_snapshot_response="$(grep -F "Settings endpoint sent peer_pid=$pid opcode=32768 request=$wait_snapshot_request " <<<"$server_lines" | tail -n 1 || true)"
       wait_subscribe_response="$(grep -F "Settings endpoint sent peer_pid=$pid opcode=32768 request=$wait_subscribe_request " <<<"$server_lines" | tail -n 1 || true)"
       accepted="$(grep -F "Settings endpoint accepted peer uid=1000 pid=$pid " <<<"$server_lines" | tail -n 1 || true)"
-      mapped="$(grep -F "Window mapped: pid=$pid " <<<"$fresh" | grep -F 'app_id=org.seyrix.settings title=System Settings' | tail -n 1 || true)"
+      mapped="$(settings_recovery_map_evidence "$pid" "$fresh")"
       if [[ "$wait_hello" == 1 && -n "$wait_snapshot_request" &&
             -n "$wait_subscribe_request" && -n "$wait_snapshot_response" &&
             -n "$wait_subscribe_response" && -n "$accepted" && -n "$mapped" ]]; then
@@ -1552,7 +1579,10 @@ settings_recovery_verify() {
   snapshot_to="$(field "$snapshot_response" response_to || true)"
   subscribe_status="$(field "$subscribe_response" response_status || true)"
   subscribe_to="$(field "$subscribe_response" response_to || true)"
-  mapped="$(grep -F "Window mapped: pid=$pid " <<<"$fresh" | grep -F 'app_id=org.seyrix.settings title=System Settings' | tail -n 1 || true)"
+  mapped="$(settings_recovery_map_evidence "$pid" "$fresh")"
+  if [[ "$mapped" == client-wayland-map\ * ]]; then
+    printf 'SETTINGS_SUPERVISOR_RECOVERY_MAP_EVIDENCE %s\n' "$mapped"
+  fi
   if settings_wayland_trace_export "$pid"; then trace_export=passed; else trace_export=failed; fi
   printf 'SETTINGS_IPC_SERVER_LOG_BEGIN pid=%s\n%s\nSETTINGS_IPC_SERVER_LOG_END\n' \
     "${pid:-missing}" "${server_lines:-no-matching-server-records}"

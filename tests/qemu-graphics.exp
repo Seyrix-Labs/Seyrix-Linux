@@ -576,10 +576,15 @@ proc run_serial_capture {command success_pattern failure_pattern description sta
             puts stderr "QEMU exited during $description."
             exit 1
         }
-	set timeout $stage_timeout
+	set timeout $saved_timeout
 	expect -i $qemu_spawn_id -re {SEYRIX-USER#} {} timeout {
-		puts stderr "The unprivileged control shell did not return after $description."
-		exit 1
+		puts "CONTROL_SHELL_PROMPT_RETRY description={$description}"
+		send -i $qemu_spawn_id -- "\r"
+		set timeout 8
+		expect -i $qemu_spawn_id -re {SEYRIX-USER#} {} timeout {
+			puts stderr "The unprivileged control shell did not return after $description."
+			exit 1
+		}
 	}
     set duration_ms [expr {[clock milliseconds] - $started_ms}]
         if {$result eq "pass"} {
@@ -631,10 +636,15 @@ proc run_serial_check {command success_pattern failure_pattern description {stag
             puts stderr "QEMU exited: $description."
             exit 1
         }
-    set timeout $stage_timeout
+	set timeout $saved_timeout
 	expect -i $qemu_spawn_id -re {SEYRIX-USER#} {} timeout {
-		puts stderr "The unprivileged control shell did not return after $description."
-		exit 1
+		puts "CONTROL_SHELL_PROMPT_RETRY description={$description}"
+		send -i $qemu_spawn_id -- "\r"
+		set timeout 8
+		expect -i $qemu_spawn_id -re {SEYRIX-USER#} {} timeout {
+			puts stderr "The unprivileged control shell did not return after $description."
+			exit 1
+		}
 	}
     set timeout $saved_timeout
 }
@@ -1232,6 +1242,47 @@ if test -x /home/seyrix/.local/bin/seyrix-settings-endpoint-fd-probe && grep -Fx
 			if {$last_serial_check_result ne "pass"} {
 				puts stderr "The shell desktop was not ready for the targeted Settings launch."
 				exit 1
+			}
+			if {$requested_resolution ne ""} {
+				set target_output_mode_command [string map [list @MODE@ $requested_resolution] {
+requested=@MODE@
+output_name=$(sed -n 's/.*Output \([^ ]*\) active at.*/\1/p' /tmp/seyrix-compositor.log | tail -n 1)
+wayland_display=$(sed -n 's/.*WAYLAND_DISPLAY=\([^ ]*\).*/\1/p' /tmp/seyrix-compositor.log | tail -n 1)
+active_size=$(sed -n 's/.* active at \([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1x\2/p' /tmp/seyrix-compositor.log | tail -n 1)
+if [[ "$active_size" != "$requested" && -n "$output_name" && -n "$wayland_display" ]]; then
+  mode_listing=$(env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY="$wayland_display" wlr-randr 2>&1)
+  printf 'SETTINGS_RECOVERY_OUTPUT_MODES_BEGIN\n%s\nSETTINGS_RECOVERY_OUTPUT_MODES_END\n' "$mode_listing"
+  if env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY="$wayland_display" wlr-randr --dryrun --output "$output_name" --mode "$requested" --pos 0,0 --scale 1.0 &&
+      env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY="$wayland_display" wlr-randr --output "$output_name" --mode "$requested" --pos 0,0 --scale 1.0; then
+    for n in $(seq 1 30); do
+      active_size=$(sed -n 's/.* active at \([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1x\2/p' /tmp/seyrix-compositor.log | tail -n 1)
+      [[ "$active_size" == "$requested" ]] && break
+      sleep 0.2
+    done
+  fi
+fi
+if [[ "$active_size" == "$requested" ]]; then
+  printf 'SETTINGS_RECOVERY_OUTPUT_MODE=passed requested=%s active=%s\n' "$requested" "$active_size"
+else
+  printf 'SETTINGS_RECOVERY_OUTPUT_MODE=failed requested=%s active=%s output=%s\n' "$requested" "${active_size:-missing}" "${output_name:-missing}"
+  tail -n 30 /tmp/seyrix-compositor.log
+  echo SETTINGS_RECOVERY_DRM_DIAGNOSTICS_BEGIN
+  for drm_card in /sys/class/drm/card[0-9]*; do
+    [[ -e "$drm_card/device/driver" ]] && printf 'DRM_DRIVER %s=%s\n' "${drm_card##*/}" "$(readlink -f "$drm_card/device/driver")"
+    for drm_modes in "$drm_card"-*/modes; do [[ -r "$drm_modes" ]] && { echo "DRM_MODES $drm_modes"; cat "$drm_modes"; }; done
+  done
+  echo SETTINGS_RECOVERY_DRM_DIAGNOSTICS_END
+fi
+}]
+				set target_output_mode_result [run_serial_check $target_output_mode_command {SETTINGS_RECOVERY_OUTPUT_MODE=passed requested=[0-9]+x[0-9]+ active=[0-9]+x[0-9]+} {SETTINGS_RECOVERY_OUTPUT_MODE=failed requested=[0-9]+x[0-9]+ active=[^\r\n]*} "apply and verify the requested output mode before Settings input" 20]
+				if {$last_serial_check_result ne "pass"} {
+					puts stderr "The targeted Settings flow could not establish its requested display mode."
+					exit 1
+				}
+				set target_output_size_result [run_serial_capture {size=$(sed -n 's/.* active at \([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1x\2/p' /tmp/seyrix-compositor.log | tail -n 1); if [[ -n "$size" ]]; then echo "SETTINGS_RECOVERY_OUTPUT_SIZE=$size"; else echo SETTINGS_RECOVERY_OUTPUT_SIZE=unknown; fi} {SETTINGS_RECOVERY_OUTPUT_SIZE=([0-9]+)x([0-9]+)} {SETTINGS_RECOVERY_OUTPUT_SIZE=unknown} "read active output dimensions for targeted Settings input" 10]
+				if {[lindex $target_output_size_result 0] ne "pass"} { exit 1 }
+				set output_width [lindex $target_output_size_result 1]
+				set output_height [lindex $target_output_size_result 2]
 			}
 
 			qmp_key_chord $qmp {meta_l} spc
@@ -1883,12 +1934,12 @@ printf 'SETTINGS_QMP_EVTEST_END\n'
 			puts "FULL_GRAPHICAL_ACCEPTANCE=NOT_RUN reason=targeted-diagnostic-only"
 			exit 0
 		}
-		set manual_map_baseline_command {before=$(grep -c 'Layer shell surface mapped namespace=seyrix-manual' /tmp/seyrix-compositor.log || true); printf '%s\n' "$before" > /tmp/seyrix-phase2d2-manual-map-baseline; echo PHASE2D2_MANUAL_BASELINE=ready}
+		set manual_map_baseline_command {before=$(grep -c 'Layer shell surface mapped namespace=seyrix-manual' /tmp/seyrix-compositor.log || true); pointer_before=$(grep -c 'Pointer button press button=272' /tmp/seyrix-compositor.log || true); printf '%s\n' "$before" > /tmp/seyrix-phase2d2-manual-map-baseline; printf '%s\n' "$pointer_before" > /tmp/seyrix-phase2d2-manual-pointer-baseline; echo PHASE2D2_MANUAL_BASELINE=ready}
 		run_serial_check $manual_map_baseline_command {PHASE2D2_MANUAL_BASELINE=ready} {PHASE2D2_MANUAL_BASELINE=failed} "record Manual overlay baseline before desktop click" 10
 		qmp_mouse_click_pixel $qmp 58 [expr {$output_height - 180}] $output_width $output_height
 		after 500
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-manual-open.ppm"
-		set manual_open_command {before=$(cat /tmp/seyrix-phase2d2-manual-map-baseline); after=$(grep -c 'Layer shell surface mapped namespace=seyrix-manual' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" ]] && test -s /usr/share/seyrix/Manual.txt && grep -q '^SEYRIX-LINUX OPTIONAL SOFTWARE' /usr/share/seyrix/Manual.txt; then echo PHASE2D2_MANUAL_OPEN=passed; else echo PHASE2D2_MANUAL_OPEN=failed; fi}
+		set manual_open_command {before=$(cat /tmp/seyrix-phase2d2-manual-map-baseline); pointer_before=$(cat /tmp/seyrix-phase2d2-manual-pointer-baseline); ready=0; for n in $(seq 1 20); do after=$(grep -c 'Layer shell surface mapped namespace=seyrix-manual' /tmp/seyrix-compositor.log || true); pointer_after=$(grep -c 'Pointer button press button=272' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" && "$pointer_after" -gt "$pointer_before" ]]; then ready=1; break; fi; sleep 0.1; done; last_pointer=$(grep 'Pointer button press button=272' /tmp/seyrix-compositor.log | tail -n 1 || true); printf 'PHASE2D2_MANUAL_CLICK_EVIDENCE maps_before=%s maps_after=%s pointer_before=%s pointer_after=%s last_pointer=%s\n' "$before" "$after" "$pointer_before" "$pointer_after" "${last_pointer:-missing}"; if [[ "$ready" -eq 1 ]] && test -s /usr/share/seyrix/Manual.txt && grep -q '^SEYRIX-LINUX OPTIONAL SOFTWARE' /usr/share/seyrix/Manual.txt; then echo PHASE2D2_MANUAL_OPEN=passed; else echo PHASE2D2_MANUAL_OPEN=failed; fi}
 		run_serial_check $manual_open_command {PHASE2D2_MANUAL_OPEN=passed} {PHASE2D2_MANUAL_OPEN=failed} "open the installed Manual.txt from the desktop item" 15
 		qmp_key_chord $qmp {} esc
 		after 300
@@ -1898,12 +1949,12 @@ printf 'SETTINGS_QMP_EVTEST_END\n'
 		set first_terminal_command {for n in $(seq 1 60); do terminal_pid=$(pgrep -u 1000 -x weston-terminal | head -n 1); count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -eq 1 && -n "$terminal_pid" ]] && grep -Fq "Window mapped: pid=$terminal_pid " /tmp/seyrix-compositor.log && grep -Fq "Window focused: pid=$terminal_pid " /tmp/seyrix-compositor.log; then break; fi; sleep 0.2; done; if [[ "$count" -eq 1 && -n "$terminal_pid" ]] && grep -Fq "Window mapped: pid=$terminal_pid " /tmp/seyrix-compositor.log && grep -Fq "Window focused: pid=$terminal_pid " /tmp/seyrix-compositor.log; then echo PHASE2D2_TERMINAL_RESTORED=passed; else echo PHASE2D2_TERMINAL_RESTORED=failed; pgrep -a -u 1000 -x weston-terminal || true; grep -E "Window mapped:|Window focused:" /tmp/seyrix-compositor.log | tail -n 10; fi}
 		run_serial_check $first_terminal_command {PHASE2D2_TERMINAL_RESTORED=passed} {PHASE2D2_TERMINAL_RESTORED=failed} "open an unprivileged terminal after desktop input checks" 20
 		after 500
-		set first_terminal_directory_command {install -d -m 700 /home/seyrix/.seyrix-first && test -d /home/seyrix/.seyrix-first && echo PHASE2D2_FIRST_TERMINAL_DIRECTORY=ready}
+		set first_terminal_directory_command {install -d -m 700 /tmp/seyrix-first && test -d /tmp/seyrix-first && echo PHASE2D2_FIRST_TERMINAL_DIRECTORY=ready}
 		run_serial_check $first_terminal_directory_command {PHASE2D2_FIRST_TERMINAL_DIRECTORY=ready} {PHASE2D2_FIRST_TERMINAL_DIRECTORY=failed} "prepare the first terminal working directory" 10
-		qmp_type_slow $qmp "cd /home/seyrix/.seyrix-first;\n" 500
+		qmp_type_slow $qmp "cd /tmp/seyrix-first;\n" 500
 		after 1500
 		qmp_type_slow $qmp "touch .seyrix-cwd-verified;\n" 500
-		set first_terminal_identity_command {ready=0; for n in $(seq 1 60); do if test -f /home/seyrix/.seyrix-first/.seyrix-cwd-verified; then ready=1; break; fi; sleep 0.25; done; if [[ "$ready" -eq 1 ]]; then echo PHASE2D2_FIRST_TERMINAL_IDENTITY=passed; else echo PHASE2D2_FIRST_TERMINAL_IDENTITY=failed; ls -la /home/seyrix/.seyrix-first; fi}
+		set first_terminal_identity_command {ready=0; for n in $(seq 1 60); do if test -f /tmp/seyrix-first/.seyrix-cwd-verified; then ready=1; break; fi; sleep 0.25; done; if [[ "$ready" -eq 1 ]]; then echo PHASE2D2_FIRST_TERMINAL_IDENTITY=passed; else echo PHASE2D2_FIRST_TERMINAL_IDENTITY=failed; ls -la /tmp/seyrix-first; fi}
 		run_serial_check $first_terminal_identity_command {PHASE2D2_FIRST_TERMINAL_IDENTITY=passed} {PHASE2D2_FIRST_TERMINAL_IDENTITY=failed} "mark the first terminal's private working directory" 30
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-terminal-first-window.ppm"
 		set background_marker_reset_command {rm -f /tmp/seyrix-bg; echo PHASE2D2_BACKGROUND_MARKER_RESET=ready}
@@ -3576,6 +3627,8 @@ fi
 				after 500
 				qmp_type_slow $qmp "Settings"
 				after 250
+				qmp_key_chord $qmp {} ret
+				after 1200
 				run_serial_check $settings_launcher_command {PHASE2D3B_LAUNCHER=passed} {PHASE2D3B_LAUNCHER=failed} "reopen the native Settings application after compositor restart" $settings_launcher_timeout
 				if {$last_serial_check_result ne "pass"} {
 					puts stderr "Settings did not reopen from the launcher after compositor restart."

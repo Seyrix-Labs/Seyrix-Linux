@@ -673,6 +673,16 @@ static void pointer_button(void *data, struct wl_pointer *pointer,
 	(void)pointer; (void)serial; (void)time;
 	struct shell_client *client = data;
 	struct shell_surface *surface = client->pointer_surface;
+	if (button == BTN_LEFT && state == WL_POINTER_BUTTON_STATE_PRESSED) {
+		const struct seyrix_shell_hit_area *trace_hit = surface != NULL ?
+			hit_at(surface, surface->pointer_x, surface->pointer_y) : NULL;
+		(void)fprintf(stderr,
+			"SEYRIX_SHELL_INPUT_TRACE button surface_kind=%d x=%.1f y=%.1f hit=%d\n",
+			surface != NULL ? (int)surface->kind : -1,
+			surface != NULL ? surface->pointer_x : -1.0,
+			surface != NULL ? surface->pointer_y : -1.0,
+			trace_hit != NULL ? (int)trace_hit->kind : -1);
+	}
 	if (button != BTN_LEFT || state != WL_POINTER_BUTTON_STATE_PRESSED ||
 			surface == NULL) return;
 	const struct seyrix_shell_hit_area *hit = hit_at(surface,
@@ -683,7 +693,11 @@ static void pointer_button(void *data, struct wl_pointer *pointer,
 	}
 	switch (hit->kind) {
 	case SEYRIX_SHELL_HIT_MANUAL:
-		(void)send_action(client, SEYRIX_SHELL_REQUEST_MANUAL);
+		{
+			bool sent = send_action(client, SEYRIX_SHELL_REQUEST_MANUAL);
+			(void)fprintf(stderr,
+				"SEYRIX_SHELL_INPUT_TRACE manual_request_sent=%d\n", sent);
+		}
 		break;
 	case SEYRIX_SHELL_HIT_WORKSPACE:
 		(void)send_workspace(client, (uint8_t)hit->id);

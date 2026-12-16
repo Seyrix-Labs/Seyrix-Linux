@@ -386,7 +386,16 @@ static int handle_shell_message(int fd, uint32_t mask, void *data) {
 			activate_window(server, request.window_id);
 			break;
 		case SEYRIX_SHELL_REQUEST_MANUAL:
-			(void)start_overlay(server, OVERLAY_MANUAL, SEYRIX_SHELL_SHOW_MANUAL);
+			{
+				bool started = start_overlay(server, OVERLAY_MANUAL,
+					SEYRIX_SHELL_SHOW_MANUAL);
+#ifdef SEYRIX_QEMU_ACCEPTANCE_HOOKS
+				wlr_log(WLR_INFO,
+					"SEYRIX_INPUT_TRACE_MANUAL_REQUEST started=%d overlay=%d",
+					started, server->shell != NULL ?
+						(int)server->shell->overlay : -1);
+#endif
+			}
 			break;
 		case SEYRIX_SHELL_REQUEST_LAUNCHER:
 			(void)start_overlay(server, OVERLAY_LAUNCHER,

@@ -459,6 +459,8 @@ assert_true "supervised compositor-loss recovery requires new PID, ready Wayland
   grep -Fq 'state_restored' "$script_dir/qemu-guest-helper.sh" && \
   grep -Fq 'snapshot_revision' "$script_dir/qemu-guest-helper.sh" && \
   grep -Fq 'subscribe_revision' "$script_dir/qemu-guest-helper.sh" && \
+  grep -Fq 'SETTINGS_SUPERVISOR_RECOVERY_MAP_EVIDENCE' "$script_dir/qemu-guest-helper.sh" && \
+  grep -Fq 'wl_keyboard#' "$script_dir/qemu-guest-helper.sh" && \
   grep -Fq 'SETTINGS_RECOVERY_HARNESS_APP_LAUNCHES=0' "$script_dir/qemu-guest-helper.sh"
 assert_true "compositor loss and process kill dispatch the expected production recovery mode" \
   grep -Fq 'settings-recovery-kill-compositor' "$script_dir/qemu-graphics.exp" && \
