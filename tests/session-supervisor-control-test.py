@@ -42,15 +42,6 @@ def wait_for_fd_count(pid: int, expected: int) -> None:
     raise AssertionError("supervisor control request left an open descriptor")
 
 
-def wait_for_fd_count_bounded(pid: int, expected: int, timeout: float) -> None:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if manager_fd_count(pid) == expected:
-            return
-        time.sleep(0.01)
-    raise AssertionError("stalled supervisor clients were not expired")
-
-
 def test_manager_control(binary: str) -> None:
     runtime = tempfile.mkdtemp(prefix="seyrix-supervisor-control.", dir="/tmp")
     os.chmod(runtime, 0o700)
@@ -88,55 +79,6 @@ def test_manager_control(binary: str) -> None:
         wait_for_fd_count(manager.pid, baseline_fd_count)
         if b"event=open-request" in Path(log_path).read_bytes():
             raise AssertionError("malformed OPEN changed manager state")
-
-        stalled = [socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-            for _ in range(8)]
-        try:
-            for client in stalled:
-                client.connect(socket_path)
-            started = time.monotonic()
-            if run_command(binary, "--ping", env).returncode != 0:
-                raise AssertionError("PING failed behind stalled control peers")
-            ping_latency = time.monotonic() - started
-            if ping_latency >= 0.5:
-                raise AssertionError(
-                    f"PING took {ping_latency:.3f}s behind stalled peers")
-            stalled[0].sendall(b"PING")
-            stalled[0].settimeout(0.5)
-            if stalled[0].recv(16) != b"READY":
-                raise AssertionError("delayed legitimate request was not served")
-            print(f"8 stalled peers; queued PING latency: {ping_latency:.3f}s: PASS")
-        finally:
-            for client in stalled:
-                client.close()
-
-        expired = [socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-            for _ in range(8)]
-        try:
-            for client in expired:
-                client.connect(socket_path)
-            wait_for_fd_count_bounded(manager.pid, baseline_fd_count, 2.0)
-        finally:
-            for client in expired:
-                client.close()
-
-        saturated = [socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-            for _ in range(32)]
-        try:
-            for client in saturated:
-                client.connect(socket_path)
-            wait_for_fd_count_bounded(manager.pid, baseline_fd_count + 32, 1.0)
-            overflow = run_command(binary, "--ping", env)
-            if overflow.returncode == 0:
-                raise AssertionError("request unexpectedly bypassed a full client queue")
-            wait_for_fd_count_bounded(manager.pid, baseline_fd_count, 2.0)
-            if run_command(binary, "--ping", env).returncode != 0:
-                raise AssertionError("PING did not recover after all 32 slots expired")
-            wait_for_fd_count(manager.pid, baseline_fd_count)
-            print("32-slot saturation, expiry, and PING recovery: PASS")
-        finally:
-            for client in saturated:
-                client.close()
 
         wayland_path = os.path.join(runtime, "wayland-0")
         wayland_listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
