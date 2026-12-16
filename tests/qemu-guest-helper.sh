@@ -17,6 +17,30 @@ fail() {
   exit 1
 }
 
+settings_recovery_client_trace_report() {
+  local log_path="$1" pid="$2" hello_request="$3" snapshot_request="$4" subscribe_request="$5"
+  local client_lines hello_line snapshot_line subscribe_line
+  local hello_state=missing snapshot_state=missing subscribe_state=missing
+
+  client_lines="$(grep -F "source=client-stderr pid=$pid " "$log_path" | grep -F 'SETTINGS_IPC_CLIENT ' || true)"
+  if [[ "$pid" =~ ^[1-9][0-9]*$ && "$hello_request" =~ ^[1-9][0-9]*$ &&
+        "$snapshot_request" =~ ^[1-9][0-9]*$ && "$subscribe_request" =~ ^[1-9][0-9]*$ ]]; then
+    hello_line="$(grep -F "event=hello-response request=$hello_request error=0 negotiated=1" <<<"$client_lines" | tail -n 1 || true)"
+    snapshot_line="$(grep -F "event=state-response request=$snapshot_request response_to=2 error=0 " <<<"$client_lines" | grep -F 'snapshot=1 ' | tail -n 1 || true)"
+    subscribe_line="$(grep -F "event=state-response request=$subscribe_request response_to=3 error=0 " <<<"$client_lines" | grep -F 'snapshot=1 ' | grep -F 'subscribed=1' | tail -n 1 || true)"
+    [[ -n "$hello_line" ]] && hello_state=passed
+    [[ -n "$snapshot_line" ]] && snapshot_state=passed
+    [[ -n "$subscribe_line" ]] && subscribe_state=passed
+  fi
+
+  printf 'SETTINGS_IPC_CLIENT_RECOVERY pid=%s hello=%s snapshot=%s subscription=%s\n' \
+    "$pid" "$hello_state" "$snapshot_state" "$subscribe_state"
+  printf 'SETTINGS_IPC_CLIENT_LOG_BEGIN pid=%s\n%s\nSETTINGS_IPC_CLIENT_LOG_END\n' \
+    "$pid" "${client_lines:-no-matching-client-ipc-records}"
+  [[ "$hello_state" == passed && "$snapshot_state" == passed &&
+     "$subscribe_state" == passed ]]
+}
+
 runtime_dir=/run/user/1000
 compositor_log=/tmp/seyrix-compositor.log
 geometry_log=/tmp/seyrix-compositor.log
@@ -1314,6 +1338,7 @@ settings_recovery_verify() {
   local before_compositor before_compositor_start before_manager_pgid before_compositor_pgid manager manager_start manager_pgid pid count start parent compositor compositor_start compositor_pgid compositor_sid sid
   local fresh app_start launch_marker ready_marker attempt_marker exit_marker app_exit_marker
   local trace_fd trace_pid stream_line stream_lines deadline recovery_wait_complete settings_pids
+  local hello_request client_trace_report client_trace_ready
   local wait_frames wait_hello wait_snapshot_request wait_subscribe_request wait_snapshot_response wait_subscribe_response
   local diagnostic_pids diagnostic_display_lost diagnostic_supervisor_exit diagnostic_attempt diagnostic_ready
   local diagnostic_launch diagnostic_app_start diagnostic_accepted diagnostic_frames diagnostic_hello
@@ -1338,6 +1363,8 @@ settings_recovery_verify() {
   fresh=""
   stream_lines=0
   recovery_wait_complete=0
+  client_trace_report=""
+  client_trace_ready=0
   exec {trace_fd}< <(tail -n +$((log_baseline + 1)) -F "$compositor_log")
   trace_pid=$!
   deadline=$((SECONDS + 150))
@@ -1361,15 +1388,28 @@ settings_recovery_verify() {
       wait_frames="$(grep -F "Settings endpoint frame peer_pid=$pid " <<<"$server_lines" || true)"
       wait_hello=0
       grep -Eq 'opcode=1 .*negotiated=0' <<<"$wait_frames" && wait_hello=1 || true
+      hello_request="$(sed -nE 's/.*opcode=1 request=([1-9][0-9]*) .*/\1/p' <<<"$wait_frames" | head -n 1)"
       wait_snapshot_request="$(sed -nE 's/.*opcode=2 request=([0-9]+) .*/\1/p' <<<"$wait_frames" | head -n 1)"
       wait_subscribe_request="$(sed -nE 's/.*opcode=3 request=([0-9]+) .*/\1/p' <<<"$wait_frames" | head -n 1)"
       wait_snapshot_response="$(grep -F "Settings endpoint sent peer_pid=$pid opcode=32768 request=$wait_snapshot_request " <<<"$server_lines" | tail -n 1 || true)"
       wait_subscribe_response="$(grep -F "Settings endpoint sent peer_pid=$pid opcode=32768 request=$wait_subscribe_request " <<<"$server_lines" | tail -n 1 || true)"
       accepted="$(grep -F "Settings endpoint accepted peer uid=1000 pid=$pid " <<<"$server_lines" | tail -n 1 || true)"
       mapped="$(grep -F "Window mapped: pid=$pid " <<<"$fresh" | grep -F 'app_id=org.seyrix.settings title=System Settings' | tail -n 1 || true)"
+      if [[ "$hello_request" =~ ^[1-9][0-9]*$ &&
+            "$wait_snapshot_request" =~ ^[1-9][0-9]*$ &&
+            "$wait_subscribe_request" =~ ^[1-9][0-9]*$ ]]; then
+        if client_trace_report="$(settings_recovery_client_trace_report \
+            "$compositor_log" "$pid" "$hello_request" "$wait_snapshot_request" \
+            "$wait_subscribe_request")"; then
+          client_trace_ready=1
+        else
+          client_trace_ready=0
+        fi
+      fi
       if [[ "$wait_hello" == 1 && -n "$wait_snapshot_request" &&
             -n "$wait_subscribe_request" && -n "$wait_snapshot_response" &&
-            -n "$wait_subscribe_response" && -n "$accepted" && -n "$mapped" ]]; then
+            -n "$wait_subscribe_response" && -n "$accepted" && -n "$mapped" &&
+            "$client_trace_ready" == 1 ]]; then
         recovery_wait_complete=1
         break
       fi
@@ -1550,6 +1590,7 @@ settings_recovery_verify() {
   subscribe_to="$(field "$subscribe_response" response_to || true)"
   mapped="$(grep -F "Window mapped: pid=$pid " <<<"$fresh" | grep -F 'app_id=org.seyrix.settings title=System Settings' | tail -n 1 || true)"
   if settings_wayland_trace_export "$pid"; then trace_export=passed; else trace_export=failed; fi
+  printf '%s\n' "$client_trace_report"
   printf 'SETTINGS_IPC_SERVER_LOG_BEGIN pid=%s\n%s\nSETTINGS_IPC_SERVER_LOG_END\n' \
     "${pid:-missing}" "${server_lines:-no-matching-server-records}"
   state_file="${XDG_STATE_HOME:-/home/seyrix/.local/state}/seyrix/settings.ini"
@@ -1593,7 +1634,7 @@ settings_recovery_verify() {
         "$new_paned_position" == "$before_paned_position" &&
         ( "$expected" != compositor || "$compositor" =~ ^[1-9][0-9]*$ && ( "$compositor" != "$before_compositor" || "$compositor_start" != "$before_compositor_start" ) ) &&
         "$state_restored" =~ ^(1|true|yes)$ &&
-        -n "$mapped" && -n "$accepted" && "$hello" == 1 && "$trace_export" == passed &&
+        -n "$mapped" && -n "$accepted" && "$hello" == 1 && "$trace_export" == passed && "$client_trace_ready" == 1 &&
         -n "$snapshot_request" && -n "$snapshot_response" &&
         -n "$snapshot_revision" && "$snapshot_status" == 0 && "$snapshot_to" == 2 && -n "$subscribe_request" &&
         -n "$subscribe_response" && -n "$subscribe_revision" && "$subscribe_status" == 0 && "$subscribe_to" == 3 &&
