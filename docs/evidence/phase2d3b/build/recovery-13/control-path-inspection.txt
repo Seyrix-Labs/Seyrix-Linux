@@ -1,0 +1,7 @@
+systemd file modes:
+644 root:root /var/tmp/seyrix-linux/phase2d3b-recovery-20261029-07/work/x86_64/airootfs/etc/systemd/system/seyrix-qemu-control.service
+644 root:root /var/tmp/seyrix-linux/phase2d3b-recovery-20261029-07/work/x86_64/airootfs/etc/udev/rules.d/95-seyrix-qemu-control.rules
+enabled link:
+/var/tmp/seyrix-linux/phase2d3b-recovery-20261029-07/work/x86_64/airootfs/etc/systemd/system/seyrix-qemu-control.service
+control port rule:
+SUBSYSTEM=="virtio-ports", KERNEL=="vport*", ATTR{name}=="org.seyrix.qemu-control", OWNER="seyrix", GROUP="seyrix", MODE="0600", SYMLINK+="virtio-ports/org.seyrix.qemu-control", TAG+="systemd", ENV{SYSTEMD_WANTS}+="seyrix-qemu-control.service"
