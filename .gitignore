@@ -54,3 +54,8 @@ desktop.ini
 .pytest_cache/
 __pycache__/
 *.py[cod]
+/.build/
+/builddir/
+/compile_commands.json
+*.pem
+*.key
