@@ -683,6 +683,18 @@ if {$phase2b} {
         puts stderr "Seyrix compositor did not start or create a Wayland socket."
         exit 1
     }
+    set mice [qmp_hmp $qmp "info mice"]
+    if {![regexp {Mouse #([0-9]+): QEMU HID Tablet \(absolute\)} $mice -> tablet_id]} {
+        puts stderr "QEMU USB tablet is not available for input."
+        exit 1
+    }
+    qmp_hmp $qmp "mouse_set $tablet_id"
+    set mice [qmp_hmp $qmp "info mice"]
+    if {[string first "* Mouse #${tablet_id}: QEMU HID Tablet" $mice] < 0} {
+        puts stderr "QEMU USB tablet selection failed."
+        exit 1
+    }
+    puts "QEMU_TABLET_SELECTION=passed index=$tablet_id"
     if {$phase2c || $phase2d2} {
         set guest_helper [file join [file dirname [file normalize [info script]]] qemu-guest-helper.sh]
         install_guest_helper $guest_helper
