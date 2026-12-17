@@ -710,7 +710,7 @@ if {$phase2b} {
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-wallpaper-and-desktop-item.ppm"
 
 		set output_size_command {size=$(sed -n 's/.* active at \([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1x\2/p' /tmp/seyrix-compositor.log | head -n 1); if [[ -n "$size" ]]; then echo "PHASE2D2_OUTPUT_SIZE=$size"; else echo PHASE2D2_OUTPUT_SIZE=unknown; fi}
-		set output_size_result [run_serial_capture $output_size_command {PHASE2D2_OUTPUT_SIZE=([0-9]+)x([0-9]+)} {PHASE2D2_OUTPUT_SIZE=unknown} "read active output dimensions for pointer interaction" 10]
+		set output_size_result [run_serial_capture $output_size_command {PHASE2D2_OUTPUT_SIZE=([0-9]+)x([0-9]+)[\r\n]} {PHASE2D2_OUTPUT_SIZE=unknown} "read active output dimensions for pointer interaction" 10]
 		if {[lindex $output_size_result 0] ne "pass"} {
 			puts stderr "Could not determine the output dimensions for graphical input."
 			exit 1
