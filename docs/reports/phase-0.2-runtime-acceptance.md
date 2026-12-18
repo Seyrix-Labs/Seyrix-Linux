@@ -1,5 +1,35 @@
 # Phase 0.2 — Foundation Runtime Acceptance
 
+## Phase 0.2.1 acceptance closure
+
+**Overall verdict — PARTIAL PASS.** Signed ISO reproducibility, standard KVM graphical acceptance and the stress campaign passed. Recovery after a guest logind abort remains reproducibly broken. Work started at `417690799886d0b4ffbedd79311f2d9259416f23` on `codex/phase-0.2.1-acceptance-closure`, with only the merged `TEAM.md` imported from the Phase 0.1 development branch.
+
+### ISO comparison and rebuild
+
+The original pair matched across 62,322 extracted EROFS metadata entries. Only `/var/cache/ldconfig/aux-cache` differed in content. Glibc records source filesystem device, inode and change-time data in that cache. Both differing EROFS 4 KiB blocks mapped to its extents. The two ISOs differed in 155 sectors and 196,072 bytes. The remaining differences mapped to ISO descriptors and Rock Ridge directory timestamps, the embedded EROFS checksum, and Archiso 92's HDT `modalias.gz`, which contained an absolute staging path before the gzip stream. The boot IDs and the extracted EFI partition matched.
+
+The Archiso profile excludes the build-specific auxiliary cache, normalizes ISO file dates to `SOURCE_DATE_EPOCH`, and validates and removes the extra path line from the HDT gzip stream. Two offline builds used the original pinned repository databases and signed package archives, the same checkout path and `SOURCE_DATE_EPOCH=1797459526`. The builder and image package manifests and staged profile checksums matched. The ISOs were byte-identical at 1,071,677,440 bytes and SHA-256 `b325d6d9c669de10e83de86cdb3ece7b8f2d730154a5449e29c6c6a57fad4978`. Full EROFS extraction, embedded SHA-512, HDT gzip integrity and BIOS/UEFI boot catalog checks passed. The compositor embeds log source paths, which affect its GNU build ID, so the checkout path is part of the reproducibility inputs.
+
+Fresh Meson runs passed **3/3 compositor** and **5/5 shell** tests. Headless integration passed **13** stages, including four Phase 2C protocol probe modes. Two pointer checks were **NOT RUN** because the headless backend had no pointer. The sanitizer scan was **NOT RUN** in the normal build. Headless logs are under `/var/tmp/seyrix-phase-0.2.1-headless/`. The comparison manifests, byte map and test output are retained under `/var/tmp/seyrix-phase-0.2.1-iso/`.
+
+### Session recovery
+
+The host journal places deep suspend between 18:41:38 CET on 17 December and 00:00:35 CET on 18 December 2026, matching the gap in the run 05 stage log. A journald watchdog timeout and five guest service aborts, including logind, appeared on resume. A controlled KVM run sent SIGABRT to guest logind and reproduced the unusable tty1. The compositor stopped cleanly, tty1's shell returned to the foreground, and the session type reverted to tty. The keyboard mode remained disabled and a command typed through QMP failed to execute. The original five recovery checks failed in the same way and the guest shut down cleanly.
+
+Systemd v262.2 reloads the live session controller without reopening the VT file descriptor, then skips VT restoration on release if that descriptor is missing. The release path runs through libseat. The underlying systemd recovery issue remains open. The graphical harness now requires successful Weston startup before attempting and checking its exit. The old exit predicate could pass solely because no Weston processes existed after startup failed. The fault injection and focused exit-check results are retained under `/var/tmp/seyrix-phase-0.2.1-recovery/`. [Systemd v262.2 logind session source](https://github.com/systemd/systemd/blob/v262.2/src/login/logind-session.c) · [libseat logind backend](https://github.com/kennylevinsen/seatd/blob/0.9.3/libseat/backend/logind.c)
+
+### TCG compatibility
+
+With the same historical ISO, QEMU 11.1.4, OVMF, two vCPUs and 4 GiB of memory, the headless controls reached serial login in 92,589 ms on `qemu64` and 119,762 ms on `max`. A separate `qemu64` control using GTK on private Xvfb reached serial login in 150,238 ms. All three controls found ttyS0 and completed the dynamic linker cache and namespace manager stages. The original 360-second timeout did not recur. Its initial cause remains unresolved. Full graphical TCG acceptance was **NOT RUN** in these controls. Commands and logs are retained under `/var/tmp/seyrix-phase-0.2.1-tcg/`.
+
+### Graphical and stress acceptance
+
+In the first historical stress cycle, the fixed QMP point mapped to (320, 465), on the dock's workspace 4 button. The before and after captures show the test leaving the two terminals on workspace 1 and switching to empty workspace 4. The subsequent drag and Super+Q missed the terminals. The harness now derives points from live window geometry and refreshes them after movement. It verifies the window identity and geometry change through the compositor log and checks which terminal survives closing the intended one. The targeted geometry regression passed.
+
+On the historical ISO, `closure-full-05` passed all 131 KVM stages, including both forced session cleanup checks and clean shutdown. The run and original stress captures are under `/var/tmp/seyrix-phase-0.2-runtime/acceptance/`. On the rebuilt ISO, `closure-candidate-stress-01` completed all five cycles, unexpected terminal exit, and terminal destruction during a verified grab. The same compositor went from 137,148 to 136,120 KiB RSS (−1,028 KiB), with 67 open file descriptors before and after. Zero terminal processes and one compositor remained after the workload, with its session anchor separately verified. The two consecutive candidate runs (`closure-candidate-01` and `closure-candidate-02`) each passed 131 stages. The candidate stress run passed 157 stages. All three exited zero and shut down cleanly. Each passed normal fallback, fresh-session startup and SIGTERM and SIGKILL process cleanup. The fault-injected logind restart remains a separate recovery failure. The Phase 2C.2 EGL lifecycle, stabilization ThreadSanitizer and experimental Settings recovery findings remain open.
+
+## Phase 0.2 historical acceptance
+
 ## 1. Executive summary
 
 **Overall verdict: PARTIAL PASS.** The candidate ISO passed integrity and image checks, one full graphical run, and eight cold-boot interaction cycles. The original TCG run timed out. A repeat full KVM run failed five recovery checks, and the stress variant stopped at its first window-close check. A second build produced a different ISO digest.

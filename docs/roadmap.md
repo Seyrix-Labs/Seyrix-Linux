@@ -13,12 +13,13 @@ Seyrix-Linux develops one native, configurable Wayland desktop on the Arch Linux
 | 2D.2 | **PASS** for the historical shell integration and graphical QEMU campaign at the tested source and image. |
 | 2D.3 and 2D.3B.5 | **INCOMPLETE.** Separate branches contain the experimental Settings application, session supervisor, and diagnostics. Settings recovery has a recorded failure. |
 | Stabilization audits | **INCOMPLETE.** Separate branches retain compositor, protocol, harness, Settings, and supervisor work. ThreadSanitizer findings and runtime acceptance remain open. |
+| 0.2, 0.2.1 | **PARTIAL PASS.** Two signed builds produced byte-identical ISOs. Two consecutive full KVM runs and five resource stress cycles passed with clean shutdown. Tty1 recovery after a guest logind abort is reproducibly broken. [Runtime acceptance](reports/phase-0.2-runtime-acceptance.md) |
 
 The Phase 0.1 handoff records the fresh baseline results and identifies the recovery refs. [Phase 2D.1](phase2d1-report.md) · [Phase 2D.2 final integration](phase2d2-final-integration-report.md) · [Phase 0.1 handoff](reports/phase-0.1-repository-consolidation.md)
 
 ## Next development assignment
 
-Build the Phase 0.1 candidate ISO and run the matching graphical QEMU acceptance in a disposable Arch builder. Then reproduce the Settings recovery regression on the preserved integration lineage in a disposable Arch environment. Pin the revision, native dependencies, and test image. Record the first failing assertion and separately run the baseline regression suite before proposing changes to the canonical branch. Preserve the missing snapshot-permission input and ThreadSanitizer findings as open until their specific checks have evidence. Carry forward the Phase 2C.2 EGL finding independently.
+Track the upstream systemd logind VT recovery issue and rerun the fault-injection check with a verified fix and carry forward the Phase 2C.2 EGL and stabilization ThreadSanitizer findings. Reproduce the Settings recovery regression on the preserved integration lineage in a disposable Arch environment with a pinned source revision, native dependencies and test image. The missing snapshot-permission input remains open. [Runtime acceptance](reports/phase-0.2-runtime-acceptance.md)
 
 ## Longer-term work
 
