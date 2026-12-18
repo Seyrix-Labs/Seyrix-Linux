@@ -11,37 +11,9 @@
 - Preserve existing worktrees, build artifacts, and diagnostic evidence.
 - Avoid unbounded debugging loops and repeated identical tests.
 
-## Documentation delegation
+## Execution mode
 
-For substantial engineering tasks, delegate documentation to the
-`documentation` subagent when it is configured and available.
-
-Substantial tasks include:
-- New features or architectural changes.
-- Bug investigations with meaningful findings.
-- Phase completion or acceptance testing.
-- Changes requiring engineering reports or changelogs.
-
-Workflow:
-
-1. The main agent performs engineering and verification.
-2. Once meaningful results exist, delegate documentation.
-3. Supply the documentation agent with verified results,
-   changed files, test outcomes, and remaining blockers.
-4. Let the documentation agent update relevant Markdown files.
-5. Review the documentation changes for factual accuracy.
-
-Do not spawn a documentation agent after every minor edit.
-Do not run multiple documentation agents for the same task.
-
-The documentation agent must not:
-- Modify production source code or tests.
-- Execute builds, QEMU, or destructive commands.
-- Invent test results or claim unverified fixes.
-- Commit, merge, push, or promote artifacts.
-
-If subagent delegation is unavailable, document directly
-and report that delegation was not used.
+- Work in single-agent mode.
 
 ## Completion criteria
 
