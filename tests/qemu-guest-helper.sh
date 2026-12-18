@@ -17,13 +17,6 @@ fail() {
   exit 1
 }
 
-runtime_dir=/run/user/1000
-compositor_log=/tmp/seyrix-compositor.log
-geometry_log=/tmp/seyrix-compositor.log
-evdev_log=/tmp/seyrix-evtest-mouse.log
-wayland_display="$(sed -n 's/.*WAYLAND_DISPLAY=\([^ ]*\).*/\1/p' "$compositor_log" | head -n 1)"
-[[ -n "$wayland_display" ]] || fail "wayland-display-unavailable"
-
 test_run_id() {
   local identity_path identity=""
   shopt -s nullglob
@@ -406,7 +399,7 @@ stop_compositor_and_verify_cleanup() {
 }
 
 kill_current_mapped_terminal() {
-  local compositor run_id pid uid executable parent
+  local compositor run_id pid uid executable parent expected_pid="${1:-}"
   local -a candidates=()
   run_id="$(test_run_id)"
   compositor="$(current_compositor_pid)" || fail "current-compositor-identity-ambiguous"
@@ -414,6 +407,7 @@ kill_current_mapped_terminal() {
     "$compositor_log")
   for ((index = ${#candidates[@]} - 1; index >= 0; index--)); do
     pid="${candidates[index]}"
+    [[ -z "$expected_pid" || "$pid" == "$expected_pid" ]] || continue
     uid="$(process_uid "$pid")"
     executable="$(readlink -f "/proc/$pid/exe" 2>/dev/null || true)"
     parent="$(awk '/^PPid:/ { print $2; exit }' "/proc/$pid/status" 2>/dev/null || true)"
@@ -959,13 +953,43 @@ wm_snapshot() {
   printf 'WM_GEOMETRY_SNAPSHOT=passed label=%s count=%s\n' "$label" "$expected_count"
 }
 
+window_pointer_points() {
+  local x="$1" y="$2" width="$3" height="$4" output_width="$5" output_height="$6"
+  local start_x start_y end_x end_y
+  local left top right bottom
+  left=$((x > 0 ? x : 0))
+  top=$((y > 0 ? y : 0))
+  right=$((x + width < output_width ? x + width : output_width))
+  bottom=$((y + height < output_height ? y + height : output_height))
+  (( right - left >= 16 && bottom - top >= 16 )) || return 1
+  start_x=$(((left + right) / 2))
+  start_y=$(((top + bottom) / 2))
+  end_x=$((start_x + 40))
+  end_y=$((start_y + 35))
+  if (( end_x >= output_width )); then end_x=$((start_x - 40)); fi
+  if (( end_y >= output_height )); then end_y=$((start_y - 35)); fi
+  if (( start_x < 0 || start_x >= output_width || start_y < 0 ||
+        start_y >= output_height || end_x < 0 || end_y < 0 )); then
+    return 1
+  fi
+  printf '%s %s %s %s\n' "$((start_x * 32767 / output_width))" \
+    "$((start_y * 32767 / output_height))" "$((end_x * 32767 / output_width))" \
+    "$((end_y * 32767 / output_height))"
+}
+
 move_baseline() {
   local map_line commit_line output_line pid surface x y width height
-  local output_width output_height start_x start_y end_x end_y
+  local output_width output_height
   local qmp_start_x qmp_start_y qmp_end_x qmp_end_y
   local end_before button_before alt_before gesture_before classification_before
   local evdev_button_before evdev_x_before evdev_y_before
-  map_line="$(grep -E 'GEOMETRY_EVIDENCE event=map pid=[0-9]+ surface=[0-9]+' \
+  local target_pid="${1:-latest}"
+  if [[ "$target_pid" == latest ]]; then
+    target_pid='[0-9]+'
+  elif [[ ! "$target_pid" =~ ^[0-9]+$ ]]; then
+    fail "invalid-window-target-pid"
+  fi
+  map_line="$(grep -E "GEOMETRY_EVIDENCE event=map pid=$target_pid surface=[0-9]+" \
     "$geometry_log" | tail -n 1 || true)"
   pid="$(field "$map_line" pid || true)"
   surface="$(field "$map_line" surface || true)"
@@ -973,7 +997,7 @@ move_baseline() {
     printf 'WINDOW_MOVE_BASELINE=failed reason=latest-mapped-window-unavailable\n'
     return 1
   fi
-  commit_line="$(grep -F "GEOMETRY_EVIDENCE event=commit pid=$pid surface=$surface " \
+  commit_line="$(grep -E "GEOMETRY_EVIDENCE event=(commit|grab-end) pid=$pid surface=$surface " \
     "$geometry_log" | tail -n 1 || true)"
   x="$(field "$commit_line" x || true)"
   y="$(field "$commit_line" y || true)"
@@ -993,22 +1017,18 @@ move_baseline() {
       "$pid" "$surface"
     return 1
   fi
-  start_x=$((x + width / 2))
-  start_y=$((y + height / 2))
-  end_x=$((start_x + 40))
-  end_y=$((start_y + 35))
-  if (( end_x >= output_width )); then end_x=$((start_x - 40)); fi
-  if (( end_y >= output_height )); then end_y=$((start_y - 35)); fi
-  if (( start_x < 0 || start_x >= output_width || start_y < 0 ||
-        start_y >= output_height || end_x < 0 || end_y < 0 )); then
-    printf 'WINDOW_MOVE_BASELINE=failed reason=window-center-outside-output pid=%s rect=%s,%s %sx%s output=%sx%s\n' \
-      "$pid" "$x" "$y" "$width" "$height" "$output_width" "$output_height"
-    return 1
+  local points
+  points="$(window_pointer_points "$x" "$y" "$width" "$height" "$output_width" "$output_height")" ||
+    fail "window-has-no-usable-pointer-target-pid-$pid"
+  read -r qmp_start_x qmp_start_y qmp_end_x qmp_end_y <<< "$points"
+  if [[ $# -gt 0 ]]; then
+    [[ "$(process_uid "$pid")" == 1000 &&
+       "$(readlink -f "/proc/$pid/exe")" == /usr/bin/weston-terminal ]] ||
+      fail "invalid-stress-terminal-pid-$pid"
+    printf 'STRESS_TARGET=ready pid=%s surface=%s rect=%s,%s,%s,%s qmp_start=%s,%s qmp_end=%s,%s\n' \
+      "$pid" "$surface" "$x" "$y" "$width" "$height" "$qmp_start_x" "$qmp_start_y" "$qmp_end_x" "$qmp_end_y"
+    return 0
   fi
-  qmp_start_x=$((start_x * 32767 / output_width))
-  qmp_start_y=$((start_y * 32767 / output_height))
-  qmp_end_x=$((end_x * 32767 / output_width))
-  qmp_end_y=$((end_y * 32767 / output_height))
   end_before="$(grep -Fc "GEOMETRY_EVIDENCE event=grab-end pid=$pid surface=$surface " \
     "$geometry_log" || true)"
   button_before="$(grep -Fc 'Pointer button press button=272' \
@@ -1035,6 +1055,32 @@ move_baseline() {
     "$x" "$y" "$width" "$height" "$output_width" "$output_height"
   printf 'WINDOW_MOVE_BASELINE=ready qmp_start=%s,%s qmp_end=%s,%s\n' \
     "$qmp_start_x" "$qmp_start_y" "$qmp_end_x" "$qmp_end_y"
+}
+
+stress_verify_gesture() {
+  local mode="$1" pid="$2" surface="$3" x="$4" y="$5" width="$6" height="$7"
+  local latest event
+  case "$mode" in
+    move) event=grab-end ;;
+    resize) event=commit ;;
+    *) fail "unknown-stress-gesture-$mode" ;;
+  esac
+  for _ in $(seq 1 30); do
+    latest="$(grep -F "GEOMETRY_EVIDENCE event=$event pid=$pid surface=$surface " "$geometry_log" |
+      tail -n 1 || true)"
+    if [[ -n "$latest" ]]; then
+      if { [[ "$mode" == move ]] &&
+           [[ "$(field "$latest" x)" != "$x" || "$(field "$latest" y)" != "$y" ]]; } ||
+         { [[ "$mode" == resize ]] &&
+           grep -Fq "Resize gesture ended pid=$pid surface=$surface " "$geometry_log" &&
+           [[ "$(field "$latest" width)" != "$width" || "$(field "$latest" height)" != "$height" ]]; }; then
+        echo STRESS_GESTURE=passed
+        return 0
+      fi
+    fi
+    sleep 0.2
+  done
+  fail "stress-$mode-geometry-unchanged-pid-$pid-surface-$surface"
 }
 
 wm_same_identity() {
@@ -1080,6 +1126,17 @@ popup_process_alive() {
   return 1
 }
 
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return
+fi
+
+runtime_dir=/run/user/1000
+compositor_log=/tmp/seyrix-compositor.log
+geometry_log=/tmp/seyrix-compositor.log
+evdev_log=/tmp/seyrix-evtest-mouse.log
+wayland_display="$(sed -n 's/.*WAYLAND_DISPLAY=\([^ ]*\).*/\1/p' "$compositor_log" | head -n 1)"
+[[ -n "$wayland_display" ]] || fail "wayland-display-unavailable"
+
 case "${1:-}" in
   resize-start) shift; resize_start "$@" ;;
   resize-check) shift; resize_check "$@" ;;
@@ -1089,7 +1146,9 @@ case "${1:-}" in
   watch-hidden-baseline) watch_baseline WATCH_POINTER_HIDDEN_BASELINE ;;
   watch-check-hidden) watch_check_hidden ;;
   watch-stop) watch_stop ;;
-  move-baseline) move_baseline ;;
+  move-baseline) shift; move_baseline "$@" ;;
+  stress-verify) shift; stress_verify_gesture "$@" ;;
+  stress-compositor-pid) current_compositor_pid ;;
   wm-snapshot) shift; wm_snapshot "$@" ;;
   wm-same-identity) shift; wm_same_identity "$@" ;;
   wm-same-geometry) shift; wm_same_geometry "$@" ;;
@@ -1100,7 +1159,7 @@ case "${1:-}" in
   startup-failure) recover_shell_after_startup_failure ;;
   terminate-compositor) stop_compositor_and_verify_cleanup SIGTERM ;;
   crash-compositor) stop_compositor_and_verify_cleanup SIGKILL ;;
-  kill-mapped-terminal) kill_current_mapped_terminal ;;
+  kill-mapped-terminal) shift; kill_current_mapped_terminal "$@" ;;
   terminate-popup) kill_probe_client "seyrix.qemu.$(test_run_id).popup" ;;
   *) fail "unknown-mode-${1:-missing}" ;;
 esac

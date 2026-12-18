@@ -278,6 +278,26 @@ proc qmp_mouse_drag {channel x1 y1 x2 y2 button} {
     after 100
 }
 
+proc stress_target {pid} {
+    set result [run_serial_capture "bash /tmp/seyrix-qemu-guest-helper.sh move-baseline $pid" \
+        {STRESS_TARGET=ready pid=([0-9]+) surface=([0-9]+) rect=(-?[0-9]+),(-?[0-9]+),([0-9]+),([0-9]+) qmp_start=([0-9]+),([0-9]+) qmp_end=([0-9]+),([0-9]+)\r} \
+        {WINDOW_MOVE_BASELINE=failed|QEMU_GUEST_HELPER=failed} "locate stress terminal $pid" 15]
+    if {[lindex $result 0] ne "pass"} { exit 1 }
+    return [lrange $result 1 end]
+}
+
+proc stress_drag {channel target mode} {
+    lassign $target pid surface x y width height x1 y1 x2 y2
+    set button [dict get {move left resize right} $mode]
+    qmp_key_transition $channel alt 1
+    qmp_mouse_drag $channel $x1 $y1 $x2 $y2 $button
+    qmp_key_transition $channel alt 0
+    set command "bash /tmp/seyrix-qemu-guest-helper.sh stress-verify $mode $pid $surface $x $y $width $height"
+    run_serial_check $command {STRESS_GESTURE=passed} {QEMU_GUEST_HELPER=failed} \
+        "stress $mode changes geometry of terminal $pid surface $surface" 15
+    if {$::last_serial_check_result ne "pass"} { exit 1 }
+}
+
 proc install_guest_helper {helper_path} {
     global qemu_spawn_id timeout
     set saved_timeout $timeout
@@ -1674,7 +1694,7 @@ if {$phase2b} {
 
     if {[info exists env(SEYRIX_QEMU_STRESS)] && $env(SEYRIX_QEMU_STRESS) eq "1"} {
         puts "STRESS_CAMPAIGN=started"
-        set stress_baseline_command {compositor_pid=$(pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' | head -n 1); if [[ -n "$compositor_pid" ]]; then awk '/VmRSS:/ {print $2}' "/proc/$compositor_pid/status" > /tmp/seyrix-compositor-rss-before; else echo missing > /tmp/seyrix-compositor-rss-before; fi; printf 'STRESS_BASELINE_RSS_KB='; cat /tmp/seyrix-compositor-rss-before; printf 'STRESS_BASELINE_TERMINALS='; pgrep -u 1000 -x weston-terminal | wc -l; printf 'STRESS_BASELINE_COMPOSITORS='; pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' | wc -l}
+        set stress_baseline_command {compositor_pid=$(bash /tmp/seyrix-qemu-guest-helper.sh stress-compositor-pid); if [[ -n "$compositor_pid" ]]; then awk '/VmRSS:/ {print $2}' "/proc/$compositor_pid/status" > /tmp/seyrix-compositor-rss-before; ls -1 "/proc/$compositor_pid/fd" | wc -l > /tmp/seyrix-compositor-fds-before; else echo missing > /tmp/seyrix-compositor-rss-before; fi; printf 'STRESS_BASELINE_RSS_KB='; cat /tmp/seyrix-compositor-rss-before; printf 'STRESS_BASELINE_TERMINALS='; pgrep -u 1000 -x weston-terminal | wc -l; printf 'STRESS_BASELINE_COMPOSITOR_PID=%s\n' "$compositor_pid"; printf '%s\n' "$compositor_pid" > /tmp/seyrix-compositor-stress-pid}
         send -- "$stress_baseline_command\r"
         expect {
             -re {STRESS_BASELINE_RSS_KB=[0-9]+} {}
@@ -1687,7 +1707,7 @@ if {$phase2b} {
             puts "STRESS_CYCLE_START=$cycle_id"
             qmp_key_chord $qmp {meta_l} ret
             after 400
-            set open_first_command {for n in $(seq 1 30); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -ge 1 ]]; then break; fi; sleep 1; done; if [[ "$(pgrep -u 1000 -x weston-terminal | wc -l)" -ge 1 ]]; then echo STRESS_FIRST_WINDOW=passed; else echo STRESS_FIRST_WINDOW=failed; fi}
+            set open_first_command {for n in $(seq 1 30); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -eq 1 ]]; then break; fi; sleep 1; done; if [[ "$(pgrep -u 1000 -x weston-terminal | wc -l)" -eq 1 ]]; then pgrep -u 1000 -x weston-terminal > /tmp/seyrix-stress-first-pid; echo STRESS_FIRST_WINDOW=passed; else echo STRESS_FIRST_WINDOW=failed; fi}
             send -- "$open_first_command\r"
             expect {
                 -re {STRESS_FIRST_WINDOW=passed} {}
@@ -1698,7 +1718,7 @@ if {$phase2b} {
 
             qmp_key_chord $qmp {meta_l} ret
             after 400
-            set open_second_command {for n in $(seq 1 30); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -ge 2 ]]; then break; fi; sleep 1; done; count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -ge 2 ]]; then echo STRESS_SECOND_WINDOW=passed; else echo STRESS_SECOND_WINDOW=failed; fi}
+            set open_second_command {for n in $(seq 1 30); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -eq 2 ]]; then break; fi; sleep 1; done; count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -eq 2 ]]; then echo STRESS_SECOND_WINDOW=passed; else echo STRESS_SECOND_WINDOW=failed; fi}
             send -- "$open_second_command\r"
             expect {
                 -re {STRESS_SECOND_WINDOW=passed} {}
@@ -1718,29 +1738,23 @@ if {$phase2b} {
             }
 
             qmp_hmp $qmp "screendump $run_dir/stress-cycle-$cycle_id-before-interaction.ppm"
-            qmp_mouse_drag $qmp 16384 31743 16384 32589 left
-            qmp_key_transition $qmp alt 1
-            qmp_mouse_drag $qmp 15360 17066 20480 20480 left
-            qmp_key_transition $qmp alt 0
-            after 500
+            set second [run_serial_capture {first=$(cat /tmp/seyrix-stress-first-pid); second=$(pgrep -u 1000 -x weston-terminal | grep -vx "$first"); if [[ "$first" =~ ^[0-9]+$ && "$second" =~ ^[0-9]+$ ]] && test -d "/proc/$first"; then echo "STRESS_SECOND_PID=$second"; else echo STRESS_SECOND_PID=failed; fi} \
+                {STRESS_SECOND_PID=([0-9]+)\r} {STRESS_SECOND_PID=failed} "identify the second stress terminal" 15]
+            lassign $second status second_pid
+            if {$status ne "pass"} { exit 1 }
+            set target [stress_target $second_pid]
+            lassign $target top_pid top_surface
+            stress_drag $qmp $target move
+            set resized_target [stress_target $top_pid]
+            if {[lindex $resized_target 1] ne $top_surface} {
+                error "Stress target surface changed after movement."
+            }
+            stress_drag $qmp $resized_target resize
             qmp_hmp $qmp "screendump $run_dir/stress-cycle-$cycle_id-after-interaction.ppm"
-            set required_interactions [expr {$cycle + 1}]
-            set interaction_command {moved=$(grep -c 'Window moved to' /tmp/seyrix-compositor.log || true); resized=$(grep -c 'Resize gesture ended' /tmp/seyrix-compositor.log || true); printf 'STRESS_MOVE_COUNT=%s\nSTRESS_RESIZE_COUNT=%s\n' "$moved" "$resized"; echo STRESS_MOVE_RESIZE=INCOMPLETE reason=requires-same-window-scene-geometry}
-            send -- "$interaction_command\r"
-            puts "STRESS_MOVE_RESIZE=INCOMPLETE reason=requires-same-window-scene-geometry"
-            expect {
-                -re {STRESS_RESIZE_COUNT=[0-9]+\r} {}
-                timeout {puts stderr "Timed out reading stress interaction counters."; exit 1}
-                eof {puts stderr "QEMU exited reading stress interaction counters."; exit 1}
-            }
-            expect {
-                -re {STRESS_MOVE_RESIZE=INCOMPLETE} {}
-                timeout {puts stderr "Timed out checking stress movement and resize."; exit 1}
-                eof {puts stderr "QEMU exited checking stress movement and resize."; exit 1}
-            }
+            puts "STRESS_MOVE_RESIZE=passed"
             qmp_key_chord $qmp {meta_l} q
             after 700
-            set close_top_command {for n in $(seq 1 30); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -le 1 ]]; then break; fi; sleep 1; done; if [[ "$(pgrep -u 1000 -x weston-terminal | wc -l)" -eq 1 ]]; then echo STRESS_CLOSE_TOP=passed; else echo STRESS_CLOSE_TOP=failed; fi}
+            set close_top_command [format {target=%s; remaining=$(cat /tmp/seyrix-stress-first-pid); for n in $(seq 1 30); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -le 1 ]]; then break; fi; sleep 1; done; if [[ ! -e "/proc/$target" && "$(pgrep -u 1000 -x weston-terminal)" == "$remaining" ]]; then echo STRESS_CLOSE_TOP=passed; else echo STRESS_CLOSE_TOP=failed; fi} $top_pid]
             send -- "$close_top_command\r"
             expect {
                 -re {STRESS_CLOSE_TOP=passed} {}
@@ -1797,10 +1811,14 @@ if {$phase2b} {
         qmp_key_chord $qmp {meta_l} ret
         after 500
         qmp_key_transition $qmp alt 1
-        qmp_mouse_move $qmp 12000 15000
+        lassign [stress_target latest] grab_pid grab_surface grab_x grab_y grab_width grab_height x1 y1 x2 y2
+        qmp_mouse_move $qmp $x1 $y1
+        after 100
         qmp_mouse_button $qmp left 1
+        after 100
+        qmp_mouse_move $qmp $x2 $y2
         after 250
-        set grabbed_destroy_command {before_destroy=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); before_move=$(grep -c 'Window moved to' /tmp/seyrix-compositor.log || true); if bash /tmp/seyrix-qemu-guest-helper.sh kill-mapped-terminal; then for n in $(seq 1 30); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); destroyed=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); moved=$(grep -c 'Window moved to' /tmp/seyrix-compositor.log || true); if [[ "$count" -eq 1 && "$destroyed" -gt "$before_destroy" && "$moved" -gt "$before_move" ]]; then break; fi; sleep 1; done; count=$(pgrep -u 1000 -x weston-terminal | wc -l); destroyed=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); moved=$(grep -c 'Window moved to' /tmp/seyrix-compositor.log || true); if [[ "$count" -eq 1 && "$destroyed" -gt "$before_destroy" && "$moved" -gt "$before_move" ]] && pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null; then echo STRESS_DESTROY_DURING_GRAB=passed; else echo STRESS_DESTROY_DURING_GRAB=failed; fi; else echo STRESS_DESTROY_DURING_GRAB=failed; fi}
+        set grabbed_destroy_command [string map [list @PID@ $grab_pid @SURFACE@ $grab_surface] {before_destroy=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); before_move=$(grep -Fc 'Window move update: pid=@PID@ surface=@SURFACE@ ' /tmp/seyrix-compositor.log || true); if [[ "$before_move" -gt 0 ]] && bash /tmp/seyrix-qemu-guest-helper.sh kill-mapped-terminal @PID@; then for n in $(seq 1 30); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); destroyed=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); if [[ "$count" -eq 1 && "$destroyed" -gt "$before_destroy" ]]; then break; fi; sleep 1; done; count=$(pgrep -u 1000 -x weston-terminal | wc -l); destroyed=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); if [[ "$count" -eq 1 && "$destroyed" -gt "$before_destroy" ]] && pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null; then echo STRESS_DESTROY_DURING_GRAB=passed; else echo STRESS_DESTROY_DURING_GRAB=failed; fi; else echo STRESS_DESTROY_DURING_GRAB=failed; fi}]
         send -- "$grabbed_destroy_command\r"
         expect {
             -re {STRESS_DESTROY_DURING_GRAB=passed} {}
@@ -1822,7 +1840,7 @@ if {$phase2b} {
 
         qmp_key_chord $qmp {meta_l} q
         after 700
-        set stress_metrics_command {compositor_pid=$(pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' | head -n 1); before=$(cat /tmp/seyrix-compositor-rss-before); after=$(awk '/VmRSS:/ {print $2}' "/proc/$compositor_pid/status"); fds=$(find "/proc/$compositor_pid/fd" -maxdepth 1 -type l | wc -l); terminals=$(pgrep -u 1000 -x weston-terminal | wc -l); compositors=$(pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' | wc -l); printf 'STRESS_RSS_BEFORE_KB=%s\nSTRESS_RSS_AFTER_KB=%s\nSTRESS_RSS_DELTA_KB=%s\nSTRESS_OPEN_FDS=%s\nSTRESS_TERMINAL_PROCESSES=%s\nSTRESS_COMPOSITOR_PROCESSES=%s\n' "$before" "$after" "$((after - before))" "$fds" "$terminals" "$compositors"; if [[ "$terminals" -eq 0 && "$compositors" -eq 1 ]]; then echo STRESS_PROCESS_CHECK=passed; else echo STRESS_PROCESS_CHECK=failed; fi}
+        set stress_metrics_command {compositor_pid=$(bash /tmp/seyrix-qemu-guest-helper.sh stress-compositor-pid); before=$(cat /tmp/seyrix-compositor-rss-before); after=$(awk '/VmRSS:/ {print $2}' "/proc/$compositor_pid/status"); fds=$(ls -1 "/proc/$compositor_pid/fd" | wc -l); before_fds=$(cat /tmp/seyrix-compositor-fds-before); terminals=$(pgrep -u 1000 -x weston-terminal | wc -l); compositors=0; [[ -z "$compositor_pid" ]] || compositors=1; printf 'STRESS_RSS_BEFORE_KB=%s\nSTRESS_RSS_AFTER_KB=%s\nSTRESS_RSS_DELTA_KB=%s\nSTRESS_OPEN_FDS_BEFORE=%s\nSTRESS_OPEN_FDS_AFTER=%s\nSTRESS_TERMINAL_PROCESSES=%s\nSTRESS_COMPOSITOR_PROCESSES=%s\n' "$before" "$after" "$((after - before))" "$before_fds" "$fds" "$terminals" "$compositors"; if [[ "$terminals" -eq 0 && "$compositors" -eq 1 && "$compositor_pid" == "$(cat /tmp/seyrix-compositor-stress-pid)" ]]; then echo STRESS_PROCESS_CHECK=passed; else echo STRESS_PROCESS_CHECK=failed; fi}
         send -- "$stress_metrics_command\r"
         expect {
             -re {STRESS_PROCESS_CHECK=passed} {}
@@ -1873,11 +1891,16 @@ if {$phase2b} {
 		run_serial_check $weston_fallback_command {PHASE2D2_WESTON_FALLBACK=passed} {PHASE2D2_WESTON_FALLBACK=failed} "start the Weston software-rendering fallback after a normal Seyrix exit" 130
 		after 2000
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-weston-fallback.ppm"
-		qmp_mouse_click_pixel $qmp [expr {$output_width / 2}] [expr {$output_height / 2}] $output_width $output_height
-		after 250
-		qmp_type $qmp "exit\n"
-		set weston_exit_command {for n in $(seq 1 60); do if test ! -f "/run/user/$(id -u seyrix)/seyrix-wayland-ready" && ! pgrep -u 1000 -x weston >/dev/null && ! pgrep -u 1000 -x weston-terminal >/dev/null; then break; fi; sleep 1; done; if test ! -f "/run/user/$(id -u seyrix)/seyrix-wayland-ready" && ! pgrep -u 1000 -x weston >/dev/null && ! pgrep -u 1000 -x weston-terminal >/dev/null && systemctl is-active --quiet getty@tty1; then echo PHASE2D2_WESTON_EXIT=passed; else echo PHASE2D2_WESTON_EXIT=failed; pgrep -a -u 1000 -f 'weston|weston-terminal' || true; fi; printf 'WESTON_RENDERER_STATUS='; cat /tmp/seyrix-weston-status.txt 2>/dev/null || true; printf 'WESTON_RENDERER_LOGS_BEGIN\n'; grep -hEi 'renderer|rendering device|libseat|drm' /tmp/seyrix-weston-gl.log /tmp/seyrix-weston-pixman.log 2>/dev/null | tail -n 40 || true; printf 'WESTON_RENDERER_LOGS_END\n'}
-		run_serial_check $weston_exit_command {PHASE2D2_WESTON_EXIT=passed} {PHASE2D2_WESTON_EXIT=failed} "exit the Weston fallback and return to tty1" 70
+		if {$last_serial_check_result eq "pass"} {
+			qmp_mouse_click_pixel $qmp [expr {$output_width / 2}] [expr {$output_height / 2}] $output_width $output_height
+			after 250
+			qmp_type $qmp "exit\n"
+			set weston_exit_command {for n in $(seq 1 60); do if test ! -f "/run/user/$(id -u seyrix)/seyrix-wayland-ready" && ! pgrep -u 1000 -x weston >/dev/null && ! pgrep -u 1000 -x weston-terminal >/dev/null; then break; fi; sleep 1; done; if test ! -f "/run/user/$(id -u seyrix)/seyrix-wayland-ready" && ! pgrep -u 1000 -x weston >/dev/null && ! pgrep -u 1000 -x weston-terminal >/dev/null && systemctl is-active --quiet getty@tty1; then echo PHASE2D2_WESTON_EXIT=passed; else echo PHASE2D2_WESTON_EXIT=failed; pgrep -a -u 1000 -f 'weston|weston-terminal' || true; fi; printf 'WESTON_RENDERER_STATUS='; cat /tmp/seyrix-weston-status.txt 2>/dev/null || true; printf 'WESTON_RENDERER_LOGS_BEGIN\n'; grep -hEi 'renderer|rendering device|libseat|drm' /tmp/seyrix-weston-gl.log /tmp/seyrix-weston-pixman.log 2>/dev/null | tail -n 40 || true; printf 'WESTON_RENDERER_LOGS_END\n'}
+			run_serial_check $weston_exit_command {PHASE2D2_WESTON_EXIT=passed} {PHASE2D2_WESTON_EXIT=failed} "exit the Weston fallback and return to tty1" 70
+		} else {
+			puts stderr "STAGE_RESULT name={exit the Weston fallback and return to tty1} result=INCOMPLETE reason=fallback-not-ready"
+			incr acceptance_failures
+		}
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-weston-exit.ppm"
 		qmp_type $qmp "start-seyrix"
 		qmp_key_transition $qmp ret 1
