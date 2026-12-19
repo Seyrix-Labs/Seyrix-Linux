@@ -90,6 +90,20 @@ The TCG-only Expect timeout is now 1,800 seconds, based on historical graphical 
 
 Run logs, serial output, QEMU commands, metadata, process-state records, screenshots, and screenshot checksums are under `recovery-artifacts/runs/phase-0.2.7-tcg-qemu64-01/` through `-06/` and `phase-0.2.7-tcg-qemu64-multi-01/`. All runs are **INCOMPLETE**; none is counted as a full acceptance pass.
 
+### Phase 0.2.8 TCG input and focus synchronization — INCOMPLETE
+
+**Verdict: INCOMPLETE; full TCG graphical acceptance is not established.** Work started from `06bbd9cad91d6e6b6e6f190c15d021a4dd0f8ab6` on `codex/phase-0.2.8-tcg-focus-regression`. The verified Phase 0.2.2 ISO was reused without rebuilding: `patched-iso-04/seyrix-phase2d2-2026.12.16-x86_64.iso`, SHA-256 `bf36ab042d77ec185267d067091f32b6c745108b131b5eaa6494188743802d08`.
+
+The earliest confirmed failures were harness synchronization and input routing. QMP keyboard events acknowledged in 0–2 ms, which only confirmed QEMU accepted the event; it did not confirm delivery to the active terminal. The previous 30 ms key-down cadence produced a malformed shell redirection (`pwd >>>...`) and missing terminal identity under TCG even while the title decoration appeared active. QMP mouse events also lacked a display target, and the full-suite screenshot showed the launcher still covering the dock after the script sent Enter and Escape without waiting for dismissal. These observations do not establish a compositor or shell defect.
+
+The harness now disables the unused PS/2 controller and routes USB keyboard and tablet input through the named `seyrix-display`. Key presses use a 10 ms down interval and a 150 ms release interval, with per-key QMP acknowledgements and timestamps recorded. Terminal focus checks wait for stable active title pixels and independently verify the client identity marker; launcher search is verified separately, and a negative control confirms that input to the other terminal is rejected. Before full-suite dock input, the harness waits for the screen pixel at `(640,600)` to return to its captured pre-launch value over three observations. This barrier passed in full run 03 and the dock then selected workspace two successfully.
+
+Focused TCG runs `phase-0.2.8-tcg-focus-32`, `-33`, and `-34` passed consecutively, including first-terminal input, wallpaper-click focus retention, launcher Escape focus, launcher search and second-terminal identity, negative control, and clean guest shutdown. An additional focused run `-35` failed the launcher Escape identity check; its screenshot showed the command only partially entered despite an active title pixel. This remains a TCG input/focus flake and limits confidence in repeatability. KVM focused run `phase-0.2.8-kvm-focus-04` passed with clean shutdown. KVM run `-03` passed focus assertions but timed out during guest poweroff and was marked **INCOMPLETE**.
+
+Full TCG run `phase-0.2.8-tcg-full-02` passed logind recovery and the early terminal/launcher checks but left the launcher open before the dock click; later dock stages failed and the harness stopped its QEMU process. Full run `-03` passed logind recovery, the early focus checks, launcher dismissal synchronization, and workspace-two dock selection. It then failed the switcher keyboard cycle, launcher reopen and crash-focus checks, the top-edge resize geometry assertion, and the panel pixel assertion. The test exited at the panel assertion and stopped its QEMU process; clean guest shutdown was **NOT ESTABLISHED**. The required two consecutive complete TCG runs, including cleanup and clean shutdown, therefore remain unmet. Stages after each run's first terminating failure are **NOT RUN**.
+
+Complete per-run logs, serial captures, QEMU commands, screenshots, checksums, metadata, and cleanup records are retained under `recovery-artifacts/runs/phase-0.2.8-tcg-focus-28/` through `-35/`, `phase-0.2.8-kvm-focus-02/` through `-04/`, and `phase-0.2.8-tcg-full-01/` through `-03/`. Runtime source and the ISO were not changed. EGL, ThreadSanitizer, and Settings recovery were **NOT INVESTIGATED**.
+
 ## Phase 0.2 historical acceptance
 
 ## 1. Executive summary

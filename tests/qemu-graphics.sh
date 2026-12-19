@@ -22,10 +22,13 @@ for command in qemu-system-x86_64 expect sha256sum realpath stat pacman; do
     exit 2
   fi
 done
-
 qemu_bin="$(command -v qemu-system-x86_64)"
 workflow="${SEYRIX_QEMU_WORKFLOW:-phase2a}"
 export SEYRIX_QEMU_WORKFLOW="$workflow"
+if [[ "$workflow" == phase2d2 ]] && ! command -v ffmpeg >/dev/null 2>&1; then
+  echo "Required command is missing: ffmpeg (used to verify the focused terminal surface)." >&2
+  exit 2
+fi
 smp_count="${SEYRIX_QEMU_SMP:-2}"
 tcg_thread="${SEYRIX_QEMU_TCG_THREAD:-}"
 qemu_accel="${SEYRIX_QEMU_ACCEL:-tcg}"
@@ -198,12 +201,12 @@ qemu_args=(
   -name "$qemu_name"
 )
 if [[ "$qemu_accel" == kvm ]]; then
-  qemu_args+=(-machine q35,accel=kvm -cpu host)
+  qemu_args+=(-machine q35,accel=kvm,i8042=off -cpu host)
 elif [[ -n "$tcg_thread" ]]; then
-  qemu_args+=(-machine q35 -accel "tcg,thread=${tcg_thread}")
+  qemu_args+=(-machine q35,i8042=off -accel "tcg,thread=${tcg_thread}")
   qemu_args+=(-cpu qemu64)
 else
-  qemu_args+=(-machine q35,accel=tcg)
+  qemu_args+=(-machine q35,accel=tcg,i8042=off)
   qemu_args+=(-cpu qemu64)
 fi
 qemu_args+=(
@@ -213,10 +216,10 @@ qemu_args+=(
   -drive "if=pflash,format=raw,file=${ovmf_vars}"
   -cdrom "$iso_path"
   -boot order=d,menu=off
-  -device virtio-vga
+  -device virtio-vga,id=seyrix-display
   -device qemu-xhci
-  -device usb-kbd
-  -device usb-tablet
+  -device usb-kbd,display=seyrix-display
+  -device usb-tablet,display=seyrix-display
   -netdev user,id=net0
   -device virtio-net-pci,netdev=net0
   -display gtk,gl=off,show-cursor=on
@@ -242,15 +245,17 @@ qemu_args+=(
   printf 'QEMU virtio VGA package: %s\n' "$(pacman -Q qemu-hw-display-virtio-vga)"
   printf 'OVMF package: %s\n' "$(pacman -Q edk2-ovmf)"
   printf 'Display: GTK on %s; guest virtio-vga 2D; QEMU %s\n' "${DISPLAY:-no display}" "$qemu_accel"
-  printf 'RAM: 4 GiB; vCPUs: %s; machine: q35; firmware: OVMF UEFI\n' "$smp_count"
+  printf 'RAM: 4 GiB; vCPUs: %s; machine: q35 (i8042 disabled); firmware: OVMF UEFI\n' "$smp_count"
   printf 'TCG thread mode: %s\n' "$tcg_thread_display"
   printf 'Expect timeout seconds: %s\n' "$([[ "$qemu_accel" == tcg ]] && echo 1800 || echo 360)"
-  printf 'Input: USB keyboard and USB tablet\n'
+  printf 'Input: USB keyboard and USB tablet; PS/2 controller disabled\n'
+  printf 'QMP keyboard route: seyrix-display (USB keyboard)\n'
   printf 'Storage: read-only ISO only; no physical disk passthrough\n'
   printf 'QMP monitor: localhost TCP port %s\n' "$monitor_port"
   printf 'Compositor stress: %s\n' "${SEYRIX_QEMU_STRESS:-0}"
   printf 'AddressSanitizer/UBSan: %s\n' "${SEYRIX_QEMU_SANITIZERS:-0}"
   printf 'Compositor renderer request: %s\n' "${renderer_request:-automatic}"
+  printf 'Focused input workflow: %s\n' "${SEYRIX_QEMU_FOCUS_ONLY:-0}"
   printf 'QEMU run ID: %s\n' "$run_id"
   printf 'QEMU lock file: %s\n' "${SEYRIX_QEMU_LOCK_FILE:-unavailable}"
   printf 'QEMU lock timeout seconds: %s\n' "${SEYRIX_QEMU_LOCK_TIMEOUT_SEC:-30}"
@@ -273,6 +278,6 @@ else
   exit "$run_status"
 fi
 
-grep -E 'BOOT_TO_LOGIN_MS=|GRAPHICAL_BOOT_MS=|STAGE_BEGIN|STAGE_RESULT|KEYBOARD_INPUT=|POINTER_INPUT=|OUTPUT_CONFIGURATION=|LOGIND_|PHASE2C_|PHASE2D2_|PANEL_PIXEL_ASSERTION=|WORKSPACE_|WINDOW_|COMPOSITOR_EXIT=|SESSION_EXIT=|CLEAN_SHUTDOWN=' \
+grep -E 'BOOT_TO_LOGIN_MS=|GRAPHICAL_BOOT_MS=|STAGE_BEGIN|STAGE_RESULT|KEYBOARD_INPUT=|POINTER_INPUT=|OUTPUT_CONFIGURATION=|LOGIND_|PHASE2C_|PHASE2D2_|FOCUSED_INPUT_ACCEPTANCE=|PANEL_PIXEL_ASSERTION=|WORKSPACE_|WINDOW_|COMPOSITOR_EXIT=|SESSION_EXIT=|CLEAN_SHUTDOWN=' \
   "$run_dir/test.log"
 printf 'QEMU %s graphics test passed. Evidence: %s\n' "$workflow" "$run_dir"

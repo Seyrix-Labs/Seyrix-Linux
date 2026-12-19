@@ -38,6 +38,7 @@ if {[info exists env(SEYRIX_QEMU_ACCEL)] && $env(SEYRIX_QEMU_ACCEL) eq "tcg"} {
 set phase2b 0
 set phase2c 0
 set phase2d2 0
+set focus_only 0
 set sanitizers_enabled 0
 set renderer_request ""
 set egl_lifecycle_control 0
@@ -54,6 +55,14 @@ if {[info exists env(SEYRIX_QEMU_WORKFLOW)] &&
 		$env(SEYRIX_QEMU_WORKFLOW) eq "phase2d2"} {
 	set phase2d2 1
 	set phase2c 1
+}
+if {[info exists env(SEYRIX_QEMU_FOCUS_ONLY)] &&
+		$env(SEYRIX_QEMU_FOCUS_ONLY) eq "1"} {
+	if {!$phase2d2} {
+		puts stderr "SEYRIX_QEMU_FOCUS_ONLY requires the phase2d2 workflow."
+		exit 2
+	}
+	set focus_only 1
 }
 if {[info exists env(SEYRIX_QEMU_WORKFLOW)] &&
 		$env(SEYRIX_QEMU_WORKFLOW) eq "phase2c"} {
@@ -197,6 +206,16 @@ proc qmp_hmp {channel command} {
     return [qmp_exec $channel "{\"execute\":\"human-monitor-command\",\"arguments\":{\"command-line\":\"$escaped\"}}"]
 }
 
+proc ppm_pixel {screenshot x y} {
+    set pixel [exec ffmpeg -v error -i $screenshot -vf "crop=1:1:$x:$y" -frames:v 1 -f rawvideo -pix_fmt rgb24 - | od -An -tx1]
+    return [string trim $pixel]
+}
+
+proc qmp_pixel {channel screenshot x y} {
+    qmp_hmp $channel "screendump $screenshot"
+    return [ppm_pixel $screenshot $x $y]
+}
+
 proc keycode_for {character} {
     set shift 0
     if {[regexp {^[A-Z]$} $character]} {
@@ -220,27 +239,34 @@ proc keycode_for {character} {
 }
 
 proc qmp_type {channel value} {
+	set timestamp [clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}]
+	set printable_value [string map [list "\n" {\n}] $value]
+	puts "QMP_TEXT_INPUT_BEGIN utc=$timestamp text={$printable_value}"
     foreach character [split $value ""] {
         lassign [keycode_for $character] code shift
-        if {$shift} {
-            qmp_key_transition $channel shift 1
-            after 40
-        }
-        set down_event [format {{"execute":"input-send-event","arguments":{"events":[{"type":"key","data":{"down":true,"key":{"type":"qcode","data":"%s"}}}]}}} $code]
-        qmp_exec $channel $down_event
-        after 60
-        set up_event [format {{"execute":"input-send-event","arguments":{"events":[{"type":"key","data":{"down":false,"key":{"type":"qcode","data":"%s"}}}]}}} $code]
-        qmp_exec $channel $up_event
-        if {$shift} {
-            after 40
-            qmp_key_transition $channel shift 0
-        }
-        after 60
+		if {$shift} {
+			qmp_key_transition $channel shift 1
+			after 40
+		}
+		set down_started [clock milliseconds]
+		qmp_key_transition $channel $code 1
+		set down_acknowledged [clock milliseconds]
+		after 10
+		set up_started [clock milliseconds]
+		qmp_key_transition $channel $code 0
+		set up_acknowledged [clock milliseconds]
+		puts "QMP_KEY_EVENT qcode=$code down_ack_ms=[expr {$down_acknowledged - $down_started}] held_ms=[expr {$up_started - $down_acknowledged}] up_ack_ms=[expr {$up_acknowledged - $up_started}]"
+		if {$shift} {
+			after 40
+			qmp_key_transition $channel shift 0
+		}
+		after 150
     }
+	puts "QMP_TEXT_INPUT_END utc=[clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}]"
 }
 
 proc qmp_mouse_move {channel x y} {
-    set json [format {{"execute":"input-send-event","arguments":{"events":[{"type":"abs","data":{"axis":"x","value":%s}},{"type":"abs","data":{"axis":"y","value":%s}}]}}} $x $y]
+    set json [format {{"execute":"input-send-event","arguments":{"device":"seyrix-display","events":[{"type":"abs","data":{"axis":"x","value":%s}},{"type":"abs","data":{"axis":"y","value":%s}}]}}} $x $y]
     return [qmp_exec $channel $json]
 }
 
@@ -248,13 +274,14 @@ proc qmp_mouse_click_pixel {channel x y width height} {
 	set absolute_x [expr {int(($x * 32767.0) / ($width - 1))}]
 	set absolute_y [expr {int(($y * 32767.0) / ($height - 1))}]
 	qmp_mouse_move $channel $absolute_x $absolute_y
+	after 100
 	qmp_mouse_click $channel
 }
 
 proc qmp_mouse_click {channel} {
-    qmp_exec $channel {{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":true,"button":"left"}}]}}}
+    qmp_exec $channel {{"execute":"input-send-event","arguments":{"device":"seyrix-display","events":[{"type":"btn","data":{"down":true,"button":"left"}}]}}}
     after 100
-    qmp_exec $channel {{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":false,"button":"left"}}]}}}
+    qmp_exec $channel {{"execute":"input-send-event","arguments":{"device":"seyrix-display","events":[{"type":"btn","data":{"down":false,"button":"left"}}]}}}
 }
 
 proc qmp_key_transition {channel key down} {
@@ -262,7 +289,7 @@ proc qmp_key_transition {channel key down} {
     if {$down} {
         set state "true"
     }
-    set json [format {{"execute":"input-send-event","arguments":{"events":[{"type":"key","data":{"down":%s,"key":{"type":"qcode","data":"%s"}}}]}}} $state $key]
+    set json [format {{"execute":"input-send-event","arguments":{"device":"seyrix-display","events":[{"type":"key","data":{"down":%s,"key":{"type":"qcode","data":"%s"}}}]}}} $state $key]
     return [qmp_exec $channel $json]
 }
 
@@ -286,7 +313,7 @@ proc qmp_mouse_button {channel button down} {
     if {$down} {
         set state "true"
     }
-    set json [format {{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":%s,"button":"%s"}}]}}} $state $button]
+    set json [format {{"execute":"input-send-event","arguments":{"device":"seyrix-display","events":[{"type":"btn","data":{"down":%s,"button":"%s"}}]}}} $state $button]
     return [qmp_exec $channel $json]
 }
 
@@ -885,45 +912,169 @@ if {$phase2b} {
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-desktop-after-manual.ppm"
 
 		qmp_key_chord $qmp {meta_l} ret
-		set first_terminal_command {for n in $(seq 1 20); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); mapped=$(grep -c 'Window mapped:' /tmp/seyrix-compositor.log || true); if [[ "$count" -eq 1 && "$mapped" -ge 2 ]]; then break; fi; sleep 0.2; done; if [[ "$count" -eq 1 && "$mapped" -ge 2 ]]; then echo PHASE2D2_TERMINAL_RESTORED=passed; else echo PHASE2D2_TERMINAL_RESTORED=failed; fi}
-		run_serial_check $first_terminal_command {PHASE2D2_TERMINAL_RESTORED=passed} {PHASE2D2_TERMINAL_RESTORED=failed} "open an unprivileged terminal after desktop input checks" 20
-		qmp_type $qmp "cd /tmp/seyrix-first\n"
-		qmp_type $qmp "pwd > /tmp/seyrix-phase2d2-first-terminal-cwd\n"
-		set first_terminal_identity_command {if grep -qx '/tmp/seyrix-first' /tmp/seyrix-phase2d2-first-terminal-cwd; then echo PHASE2D2_FIRST_TERMINAL_IDENTITY=passed; else echo PHASE2D2_FIRST_TERMINAL_IDENTITY=failed; fi}
-		run_serial_check $first_terminal_identity_command {PHASE2D2_FIRST_TERMINAL_IDENTITY=passed} {PHASE2D2_FIRST_TERMINAL_IDENTITY=failed} "mark the first terminal's private working directory" 15
+		set first_terminal_command {for n in $(seq 1 100); do terminal_pid=$(pgrep -u 1000 -x weston-terminal | head -n 1); child_pid=$(pgrep -P "$terminal_pid" -x bash 2>/dev/null | head -n 1); child_tty=$(test -n "$child_pid" && readlink "/proc/$child_pid/fd/0" 2>/dev/null || true); mapped=$(grep -c 'Window mapped:' /tmp/seyrix-compositor.log || true); if [[ -n "$terminal_pid" && -n "$child_pid" && "$child_tty" == /dev/pts/* && "$mapped" -ge 2 ]]; then break; fi; sleep 0.1; done; printf 'PHASE2D2_TERMINAL_PID=%s\nPHASE2D2_TERMINAL_SHELL_PID=%s\nPHASE2D2_TERMINAL_SHELL_TTY=%s\n' "${terminal_pid:-missing}" "${child_pid:-missing}" "${child_tty:-missing}"; if [[ -n "$terminal_pid" && -n "$child_pid" && "$child_tty" == /dev/pts/* && "$mapped" -ge 2 ]]; then echo PHASE2D2_TERMINAL_RESTORED=passed; else echo PHASE2D2_TERMINAL_RESTORED=failed; fi}
+		run_serial_check $first_terminal_command {PHASE2D2_TERMINAL_RESTORED=passed} {PHASE2D2_TERMINAL_RESTORED=failed} "wait for the mapped terminal shell and PTY before input" 20
+		set first_terminal_title_pixel "ff ff ff"
+		set first_terminal_focus_ready 0
+		set first_terminal_focus_stable_frames 0
+		for {set attempt 0} {$attempt < 100} {incr attempt} {
+			set current_title_pixel [qmp_pixel $qmp "$run_dir/phase2d2-terminal-first-window.ppm" 20 25]
+			if {$current_title_pixel eq $first_terminal_title_pixel} {
+				incr first_terminal_focus_stable_frames
+				if {$first_terminal_focus_stable_frames >= 3} {
+					set first_terminal_focus_ready 1
+					break
+				}
+			} else {
+				set first_terminal_focus_stable_frames 0
+			}
+			after 150
+		}
+		if {$first_terminal_focus_ready} {
+			puts "PHASE2D2_FIRST_TERMINAL_FOCUS_READY=passed title_pixel=$current_title_pixel"
+			qmp_type $qmp "cd /tmp/seyrix-first\n"
+			qmp_type $qmp "pwd > /tmp/seyrix-first-terminal-cwd\n"
+			set first_terminal_identity_command {for n in $(seq 1 100); do test -s /tmp/seyrix-first-terminal-cwd && break; sleep 0.1; done; actual=$(cat /tmp/seyrix-first-terminal-cwd 2>/dev/null || true); if [[ "$actual" == /tmp/seyrix-first ]]; then echo "PHASE2D2_FIRST_TERMINAL_IDENTITY=passed actual=$actual"; else echo "PHASE2D2_FIRST_TERMINAL_IDENTITY=failed actual=${actual:-missing} expected=/tmp/seyrix-first"; fi}
+			run_serial_check $first_terminal_identity_command {PHASE2D2_FIRST_TERMINAL_IDENTITY=passed} {PHASE2D2_FIRST_TERMINAL_IDENTITY=failed} "mark the first terminal's private working directory" 15
+		} else {
+			puts stderr "PHASE2D2_FIRST_TERMINAL_FOCUS_READY=failed title_pixel=$current_title_pixel"
+			incr acceptance_failures
+		}
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-terminal-first-window.ppm"
-		set background_marker_reset_command {rm -f /tmp/seyrix-phase2d2-background-focus; echo PHASE2D2_BACKGROUND_MARKER_RESET=ready}
+		set background_marker_reset_command {rm -f /tmp/seyrix-background-focus; echo PHASE2D2_BACKGROUND_MARKER_RESET=ready}
 		run_serial_check $background_marker_reset_command {PHASE2D2_BACKGROUND_MARKER_RESET=ready} {PHASE2D2_BACKGROUND_MARKER_RESET=failed} "clear background-input marker before pointer test" 10
 		qmp_mouse_click_pixel $qmp 4 120 $output_width $output_height
-		qmp_hmp $qmp "screendump $run_dir/phase2d2-background-click.ppm"
-		qmp_type $qmp "touch /tmp/seyrix-phase2d2-background-focus\n"
-		set background_focus_command {if test -f /tmp/seyrix-phase2d2-background-focus; then echo PHASE2D2_BACKGROUND_FOCUS=passed; else echo PHASE2D2_BACKGROUND_FOCUS=failed; fi}
+		set background_title_pixel [ppm_pixel "$run_dir/phase2d2-terminal-first-window.ppm" 40 25]
+		set background_pixel [ppm_pixel "$run_dir/phase2d2-terminal-first-window.ppm" 4 120]
+		set background_focus_stable_frames 0
+		set background_focus_ready 0
+		for {set attempt 0} {$attempt < 100} {incr attempt} {
+			set current_title_pixel [qmp_pixel $qmp "$run_dir/phase2d2-background-click.ppm" 40 25]
+			set current_background_pixel [qmp_pixel $qmp "$run_dir/phase2d2-background-click.ppm" 4 120]
+			if {$current_title_pixel eq $background_title_pixel && $current_background_pixel eq $background_pixel} {
+				incr background_focus_stable_frames
+				if {$background_focus_stable_frames >= 3} {
+					set background_focus_ready 1
+					break
+				}
+			} else {
+				set background_focus_stable_frames 0
+			}
+			after 100
+		}
+		if {$background_focus_ready} {
+			puts "PHASE2D2_BACKGROUND_FOCUS_READY=passed title_pixel=$current_title_pixel background_pixel=$current_background_pixel"
+		} else {
+			puts stderr "PHASE2D2_BACKGROUND_FOCUS_READY=failed title_pixel=$current_title_pixel background_pixel=$current_background_pixel"
+			incr acceptance_failures
+		}
+		qmp_type $qmp "touch /tmp/seyrix-background-focus\n"
+		set background_focus_command {for n in $(seq 1 100); do test -f /tmp/seyrix-background-focus && break; sleep 0.1; done; if test -f /tmp/seyrix-background-focus; then echo PHASE2D2_BACKGROUND_FOCUS=passed; else echo PHASE2D2_BACKGROUND_FOCUS=failed; fi}
 		run_serial_check $background_focus_command {PHASE2D2_BACKGROUND_FOCUS=passed} {PHASE2D2_BACKGROUND_FOCUS=failed} "click exposed wallpaper beside the tiled window without losing its keyboard focus" 20
 
-		set launcher_window_map_baseline_command {grep -c 'Window mapped:' /tmp/seyrix-compositor.log > /tmp/seyrix-phase2d2-launcher-window-map-baseline || true; echo PHASE2D2_LAUNCHER_WINDOW_BASELINE=ready}
+		set launcher_window_map_baseline_command {grep -c 'Window mapped:' /tmp/seyrix-compositor.log > /tmp/seyrix-phase2d2-launcher-window-map-baseline || true; grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log > /tmp/seyrix-phase2d2-launcher-surface-baseline || true; echo PHASE2D2_LAUNCHER_WINDOW_BASELINE=ready}
 		run_serial_check $launcher_window_map_baseline_command {PHASE2D2_LAUNCHER_WINDOW_BASELINE=ready} {PHASE2D2_LAUNCHER_WINDOW_BASELINE=failed} "record mapped-window baseline before valid launcher execution" 10
 		qmp_key_chord $qmp {meta_l} spc
-		after 600
+		set launcher_surface_ready_command {before=$(cat /tmp/seyrix-phase2d2-launcher-surface-baseline); for n in $(seq 1 100); do after=$(grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log || true); [[ "$after" -gt "$before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" ]]; then echo "PHASE2D2_LAUNCHER_SURFACE_READY=passed maps=$after baseline=$before"; else echo PHASE2D2_LAUNCHER_SURFACE_READY=failed; fi}
+		run_serial_check $launcher_surface_ready_command {PHASE2D2_LAUNCHER_SURFACE_READY=passed} {PHASE2D2_LAUNCHER_SURFACE_READY=failed} "wait for the launcher surface and keyboard focus before search input" 15
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		qmp_key_chord $qmp {} esc
+		set launcher_escape_title_pixel [ppm_pixel "$run_dir/phase2d2-terminal-first-window.ppm" 40 25]
+		set launcher_escape_background_pixel [ppm_pixel "$run_dir/phase2d2-terminal-first-window.ppm" 640 800]
+		set launcher_escape_ready 0
+		set launcher_escape_stable_frames 0
+		for {set attempt 0} {$attempt < 100} {incr attempt} {
+			set current_title_pixel [qmp_pixel $qmp "$run_dir/phase2d2-launcher-escape-focus.ppm" 40 25]
+			set current_background_pixel [qmp_pixel $qmp "$run_dir/phase2d2-launcher-escape-focus.ppm" 640 800]
+			if {$current_title_pixel eq $launcher_escape_title_pixel &&
+					$current_background_pixel eq $launcher_escape_background_pixel} {
+				incr launcher_escape_stable_frames
+				if {$launcher_escape_stable_frames >= 3} {
+					set launcher_escape_ready 1
+					break
+				}
+			} else {
+				set launcher_escape_stable_frames 0
+			}
+			after 100
+		}
+		if {$launcher_escape_ready} {
+			puts "PHASE2D2_LAUNCHER_RESTORE_FOCUS_READY=passed title_pixel=$current_title_pixel background_pixel=$current_background_pixel"
+			set launcher_escape_focus_reset_command {rm -f /tmp/seyrix-launcher-escape-cwd; echo PHASE2D2_LAUNCHER_FOCUS_RESET=ready}
+			run_serial_check $launcher_escape_focus_reset_command {PHASE2D2_LAUNCHER_FOCUS_RESET=ready} {PHASE2D2_LAUNCHER_FOCUS_RESET=failed} "clear terminal focus identity before input check" 10
+			qmp_type $qmp "pwd > /tmp/seyrix-launcher-escape-cwd\n"
+			qmp_hmp $qmp "screendump $run_dir/phase2d2-launcher-escape-input.ppm"
+			set launcher_escape_result [run_serial_capture {for n in $(seq 1 100); do test -s /tmp/seyrix-launcher-escape-cwd && break; sleep 0.1; done; cat /tmp/seyrix-launcher-escape-cwd 2>/dev/null || echo PHASE2D2_LAUNCHER_ESCAPE_FOCUS=failed} {(/tmp/seyrix-(first|second))} {PHASE2D2_LAUNCHER_ESCAPE_FOCUS=failed} "read terminal identity after Escape dismisses the launcher" 15]
+		} else {
+			puts stderr "PHASE2D2_LAUNCHER_RESTORE_FOCUS_READY=failed title_pixel=$current_title_pixel background_pixel=$current_background_pixel"
+			incr acceptance_failures
+			set launcher_escape_result [list fail]
+		}
+		if {[lindex $launcher_escape_result 0] eq "pass" && [lindex $launcher_escape_result 1] eq "/tmp/seyrix-first"} {
+			puts "PHASE2D2_LAUNCHER_ESCAPE_FOCUS=passed expected=/tmp/seyrix-first"
+		} else {
+			puts stderr "PHASE2D2_LAUNCHER_ESCAPE_FOCUS=failed expected=/tmp/seyrix-first result=$launcher_escape_result"
+			incr acceptance_failures
+		}
+		set launcher_reopen_baseline_command {grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log > /tmp/seyrix-phase2d2-launcher-reopen-baseline || true; echo PHASE2D2_LAUNCHER_REOPEN_BASELINE=ready}
+		run_serial_check $launcher_reopen_baseline_command {PHASE2D2_LAUNCHER_REOPEN_BASELINE=ready} {PHASE2D2_LAUNCHER_REOPEN_BASELINE=failed} "record launcher map count before search input" 10
+		qmp_key_chord $qmp {meta_l} spc
+		set launcher_reopen_command {before=$(cat /tmp/seyrix-phase2d2-launcher-reopen-baseline); for n in $(seq 1 100); do after=$(grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log || true); [[ "$after" -gt "$before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" ]]; then echo "PHASE2D2_LAUNCHER_REOPEN=passed maps=$after baseline=$before"; else echo PHASE2D2_LAUNCHER_REOPEN=failed; fi}
+		run_serial_check $launcher_reopen_command {PHASE2D2_LAUNCHER_REOPEN=passed} {PHASE2D2_LAUNCHER_REOPEN=failed} "wait for the remapped launcher surface before search input" 15
+		if {$last_serial_check_result ne "pass"} {exit 1}
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-launcher-empty.ppm"
 		qmp_type $qmp "Acceptance"
-		after 600
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-launcher-search.ppm"
 		qmp_key_chord $qmp {} down
 		qmp_key_chord $qmp {} ret
-		set launcher_launch_command {before=$(cat /tmp/seyrix-phase2d2-launcher-window-map-baseline); for n in $(seq 1 20); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); mapped=$(grep -c 'Window mapped:' /tmp/seyrix-compositor.log || true); if [[ "$count" -eq 2 && "$mapped" -gt "$before" ]]; then break; fi; sleep 1; done; count=$(pgrep -u 1000 -x weston-terminal | wc -l); mapped=$(grep -c 'Window mapped:' /tmp/seyrix-compositor.log || true); shell_pid=$(pgrep -u 1000 -x seyrix-shell | head -n 1); shell_uid=$(test -n "$shell_pid" && awk '/^Uid:/ {print $2}' "/proc/$shell_pid/status"); printf 'PHASE2D2_TERMINAL_COUNT=%s\nPHASE2D2_MAPPED_BEFORE=%s\nPHASE2D2_MAPPED_AFTER=%s\n' "$count" "$before" "$mapped"; if [[ "$count" -eq 2 && "$mapped" -gt "$before" && "$shell_uid" == 1000 ]] && grep -q 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log; then echo PHASE2D2_LAUNCHER_SEARCH_LAUNCH=passed; else echo PHASE2D2_LAUNCHER_SEARCH_LAUNCH=failed; pgrep -a -u 1000 -x weston-terminal || true; tail -n 40 /tmp/seyrix-compositor.log; fi}
+		set launcher_launch_command {before=$(cat /tmp/seyrix-phase2d2-launcher-window-map-baseline); for n in $(seq 1 100); do terminal_pids=$(pgrep -u 1000 -x weston-terminal || true); count=$(printf '%s\n' "$terminal_pids" | sed '/^$/d' | wc -l); terminal_pid=$(printf '%s\n' "$terminal_pids" | tail -n 1); child_pid=$(pgrep -P "$terminal_pid" -x bash 2>/dev/null | head -n 1); child_tty=$(test -n "$child_pid" && readlink "/proc/$child_pid/fd/0" 2>/dev/null || true); mapped=$(grep -c 'Window mapped:' /tmp/seyrix-compositor.log || true); if [[ "$count" -eq 2 && "$mapped" -gt "$before" && -n "$child_pid" && "$child_tty" == /dev/pts/* ]]; then break; fi; sleep 0.1; done; shell_pid=$(pgrep -u 1000 -x seyrix-shell | head -n 1); shell_uid=$(test -n "$shell_pid" && awk '/^Uid:/ {print $2}' "/proc/$shell_pid/status"); printf 'PHASE2D2_TERMINAL_COUNT=%s\nPHASE2D2_MAPPED_BEFORE=%s\nPHASE2D2_MAPPED_AFTER=%s\nPHASE2D2_TERMINAL_PID=%s\nPHASE2D2_TERMINAL_SHELL_PID=%s\nPHASE2D2_TERMINAL_SHELL_TTY=%s\n' "$count" "$before" "$mapped" "${terminal_pid:-missing}" "${child_pid:-missing}" "${child_tty:-missing}"; if [[ "$count" -eq 2 && "$mapped" -gt "$before" && -n "$child_pid" && "$child_tty" == /dev/pts/* && "$shell_uid" == 1000 ]] && grep -q 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log; then echo PHASE2D2_LAUNCHER_SEARCH_LAUNCH=passed; else echo PHASE2D2_LAUNCHER_SEARCH_LAUNCH=failed; pgrep -a -u 1000 -x weston-terminal || true; tail -n 40 /tmp/seyrix-compositor.log; fi}
 		run_serial_check $launcher_launch_command {PHASE2D2_LAUNCHER_SEARCH_LAUNCH=passed} {PHASE2D2_LAUNCHER_SEARCH_LAUNCH=failed} "search and launch a valid XDG desktop entry with keyboard navigation" 30
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-after-launch.ppm"
-		set launcher_cwd_reset_command {rm -f /tmp/seyrix-phase2d2-launcher-terminal-cwd; echo PHASE2D2_LAUNCHER_CWD_RESET=ready}
-		run_serial_check $launcher_cwd_reset_command {PHASE2D2_LAUNCHER_CWD_RESET=ready} {PHASE2D2_LAUNCHER_CWD_RESET=failed} "clear foreground identity marker after launcher app launch" 10
-		qmp_type $qmp "pwd > /tmp/seyrix-phase2d2-launcher-terminal-cwd\n"
-		set launcher_window_result [run_serial_capture {cat /tmp/seyrix-phase2d2-launcher-terminal-cwd} {(/tmp/seyrix-(first|second))} {PHASE2D2_LAUNCHER_FOCUS=unknown} "read the focused terminal after launcher execution" 10]
+		set first_terminal_title_pixel [ppm_pixel "$run_dir/phase2d2-terminal-first-window.ppm" 40 25]
+		set second_terminal_title_y [expr {$output_height / 2 - 10}]
+		set launcher_terminal_focus_ready 0
+		set launcher_terminal_focus_stable_frames 0
+		for {set attempt 0} {$attempt < 100} {incr attempt} {
+			qmp_hmp $qmp "screendump $run_dir/phase2d2-after-launch-focus.ppm"
+			set current_title_pixel [ppm_pixel "$run_dir/phase2d2-after-launch-focus.ppm" 40 25]
+			set focused_terminal_title_pixel [ppm_pixel "$run_dir/phase2d2-after-launch-focus.ppm" 40 $second_terminal_title_y]
+			if {$current_title_pixel ne $first_terminal_title_pixel &&
+					$focused_terminal_title_pixel eq "ff ff ff"} {
+				incr launcher_terminal_focus_stable_frames
+				if {$launcher_terminal_focus_stable_frames >= 3} {
+					set launcher_terminal_focus_ready 1
+					break
+				}
+			} else {
+				set launcher_terminal_focus_stable_frames 0
+			}
+			after 100
+		}
+		if {$launcher_terminal_focus_ready} {
+			puts "PHASE2D2_LAUNCHER_TERMINAL_FOCUS_READY=passed first_title_pixel=$current_title_pixel focused_title_pixel=$focused_terminal_title_pixel"
+			set launcher_cwd_reset_command {rm -f /tmp/seyrix-launcher-terminal-cwd; echo PHASE2D2_LAUNCHER_CWD_RESET=ready}
+			run_serial_check $launcher_cwd_reset_command {PHASE2D2_LAUNCHER_CWD_RESET=ready} {PHASE2D2_LAUNCHER_CWD_RESET=failed} "clear foreground identity marker after launcher app launch" 10
+			qmp_type $qmp "pwd > /tmp/seyrix-launcher-terminal-cwd\n"
+			set launcher_window_result [run_serial_capture {for n in $(seq 1 100); do test -s /tmp/seyrix-launcher-terminal-cwd && break; sleep 0.1; done; cat /tmp/seyrix-launcher-terminal-cwd 2>/dev/null || echo PHASE2D2_LAUNCHER_FOCUS=unknown} {(/tmp/seyrix-(first|second))} {PHASE2D2_LAUNCHER_FOCUS=unknown} "read the focused terminal after launcher execution" 10]
+		} else {
+			puts stderr "PHASE2D2_LAUNCHER_TERMINAL_FOCUS_READY=failed first_title_pixel=$current_title_pixel focused_title_pixel=$focused_terminal_title_pixel"
+			set launcher_window_result [list fail]
+		}
 		if {[lindex $launcher_window_result 0] ne "pass" ||
 				[lindex $launcher_window_result 1] ne "/tmp/seyrix-second"} {
 			puts stderr "The selected Backup XDG entry did not create and focus its /tmp/seyrix-second terminal."
-			exit 1
+			incr acceptance_failures
+			set foreground_terminal ""
+		} else {
+			set foreground_terminal [lindex $launcher_window_result 1]
 		}
-		set foreground_terminal [lindex $launcher_window_result 1]
 		set other_terminal [expr {$foreground_terminal eq "/tmp/seyrix-first" ? "/tmp/seyrix-second" : "/tmp/seyrix-first"}]
+		if {$foreground_terminal eq "/tmp/seyrix-second" && $other_terminal eq "/tmp/seyrix-first"} {
+			puts "PHASE2D2_FOCUS_NEGATIVE_CONTROL=passed expected=$foreground_terminal rejected=$other_terminal"
+		} else {
+			puts stderr "PHASE2D2_FOCUS_NEGATIVE_CONTROL=failed expected=/tmp/seyrix-second actual=$foreground_terminal"
+			incr acceptance_failures
+		}
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-dock-two-windows.ppm"
 		qmp_key_chord $qmp {meta_l} spc
 		qmp_type $qmp "Missing"
@@ -934,17 +1085,52 @@ if {$phase2b} {
 		set missing_entry_command {count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -eq 2 ]] && ! pgrep -u 1000 -f 'seyrix-missing-app' >/dev/null && pgrep -u 1000 -x seyrix-shell >/dev/null; then echo PHASE2D2_LAUNCHER_MISSING_ENTRY=passed; else echo PHASE2D2_LAUNCHER_MISSING_ENTRY=failed; fi}
 		run_serial_check $missing_entry_command {PHASE2D2_LAUNCHER_MISSING_ENTRY=passed} {PHASE2D2_LAUNCHER_MISSING_ENTRY=failed} "reject a launcher entry whose TryExec target is missing" 20
 
-		qmp_key_chord $qmp {meta_l} spc
-		after 300
-		qmp_key_chord $qmp {} esc
-		set launcher_focus_reset_command {rm -f /tmp/seyrix-phase2d2-launcher-escape-cwd; echo PHASE2D2_LAUNCHER_FOCUS_RESET=ready}
-		run_serial_check $launcher_focus_reset_command {PHASE2D2_LAUNCHER_FOCUS_RESET=ready} {PHASE2D2_LAUNCHER_FOCUS_RESET=failed} "clear launcher focus identity before Escape test" 10
-		qmp_type $qmp "pwd > /tmp/seyrix-phase2d2-launcher-escape-cwd\n"
-		set launcher_escape_result [run_serial_capture {cat /tmp/seyrix-phase2d2-launcher-escape-cwd} {(/tmp/seyrix-(first|second))} {PHASE2D2_LAUNCHER_ESCAPE_FOCUS=failed} "read terminal identity after Escape dismisses the launcher" 15]
-		if {[lindex $launcher_escape_result 0] eq "pass" && [lindex $launcher_escape_result 1] eq $foreground_terminal} {
-			puts "PHASE2D2_LAUNCHER_ESCAPE_FOCUS=passed"
+		if {$focus_only} {
+			if {$acceptance_failures == 0} {
+				puts "FOCUSED_INPUT_ACCEPTANCE=passed terminal=/tmp/seyrix-first launcher=/tmp/seyrix-second negative_control=rejected"
+			} else {
+				puts stderr "FOCUSED_INPUT_ACCEPTANCE=failed failures=$acceptance_failures"
+			}
+			set focused_shutdown_command {printf 'SYSTEM_JOURNAL_BEGIN\n'; journalctl -b --no-pager -n 100; printf 'SYSTEM_JOURNAL_END\nFOCUSED_INPUT_CHECK_END\n'; systemctl poweroff}
+			send -- "$focused_shutdown_command\r"
+			set timeout 90
+			expect {
+				eof {}
+				timeout {puts stderr "Timed out waiting for focused guest shutdown."; exit 1}
+			}
+			set focused_wait [wait]
+			if {[lindex $focused_wait 3] != 0} {
+				puts stderr "QEMU exited with status [lindex $focused_wait 3] after focused guest shutdown."
+				exit 1
+			}
+			puts "CLEAN_SHUTDOWN=passed"
+			if {$acceptance_failures > 0} {
+				puts stderr "ACCEPTANCE_FAILURES=$acceptance_failures; focused guest shutdown completed."
+				exit 1
+			}
+			exit 0
+		}
+
+		set launcher_closed_pixel [ppm_pixel "$run_dir/phase2d2-dock-two-windows.ppm" 640 600]
+		set launcher_closed_stable_frames 0
+		set launcher_closed_ready 0
+		for {set attempt 0} {$attempt < 50} {incr attempt} {
+			set current_launcher_pixel [qmp_pixel $qmp "$run_dir/phase2d2-launcher-dismissed.ppm" 640 600]
+			if {$current_launcher_pixel eq $launcher_closed_pixel} {
+				incr launcher_closed_stable_frames
+				if {$launcher_closed_stable_frames >= 3} {
+					set launcher_closed_ready 1
+					break
+				}
+			} else {
+				set launcher_closed_stable_frames 0
+			}
+			after 100
+		}
+		if {$launcher_closed_ready} {
+			puts "PHASE2D2_LAUNCHER_DISMISSED=passed pixel=$current_launcher_pixel"
 		} else {
-			puts stderr "PHASE2D2_LAUNCHER_ESCAPE_FOCUS=failed expected=$foreground_terminal result=$launcher_escape_result"
+			puts stderr "PHASE2D2_LAUNCHER_DISMISSED=failed pixel=$current_launcher_pixel expected=$launcher_closed_pixel"
 			incr acceptance_failures
 		}
 
