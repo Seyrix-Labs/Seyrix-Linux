@@ -31,6 +31,10 @@ set acceptance_failures 0
 set last_serial_check_result incomplete
 set serial_log "$run_dir/serial.log"
 set timeout 360
+if {[info exists env(SEYRIX_QEMU_ACCEL)] && $env(SEYRIX_QEMU_ACCEL) eq "tcg"} {
+	# Historical TCG controls took up to 150 seconds to reach serial login.
+	set timeout 1800
+}
 set phase2b 0
 set phase2c 0
 set phase2d2 0

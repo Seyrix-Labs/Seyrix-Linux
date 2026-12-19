@@ -29,6 +29,7 @@ export SEYRIX_QEMU_WORKFLOW="$workflow"
 smp_count="${SEYRIX_QEMU_SMP:-2}"
 tcg_thread="${SEYRIX_QEMU_TCG_THREAD:-}"
 qemu_accel="${SEYRIX_QEMU_ACCEL:-tcg}"
+export SEYRIX_QEMU_ACCEL="$qemu_accel"
 renderer_request="${SEYRIX_QEMU_RENDERER:-}"
 tcg_thread_display="${tcg_thread:-default}"
 if [[ "$qemu_accel" == kvm ]]; then
@@ -243,6 +244,7 @@ qemu_args+=(
   printf 'Display: GTK on %s; guest virtio-vga 2D; QEMU %s\n' "${DISPLAY:-no display}" "$qemu_accel"
   printf 'RAM: 4 GiB; vCPUs: %s; machine: q35; firmware: OVMF UEFI\n' "$smp_count"
   printf 'TCG thread mode: %s\n' "$tcg_thread_display"
+  printf 'Expect timeout seconds: %s\n' "$([[ "$qemu_accel" == tcg ]] && echo 1800 || echo 360)"
   printf 'Input: USB keyboard and USB tablet\n'
   printf 'Storage: read-only ISO only; no physical disk passthrough\n'
   printf 'QMP monitor: localhost TCP port %s\n' "$monitor_port"
