@@ -1625,12 +1625,14 @@ if {$phase2b} {
 		run_serial_check $popup_floating_mode {PHASE2C_POPUP_FLOATING_MODE=passed} {PHASE2C_POPUP_FLOATING_MODE=failed} "prepare floating mode for popup and hidden-pointer probes" 20
 		qmp_type $qmp "SEYRIX_PROBE_LOG=/tmp/phase2c-popup.log seyrix-protocol-probe --title Seyrix-QEMU-Popup-Probe --app-id seyrix.qemu.$qemu_identity.popup\n"
 		after 1200
-		qmp_mouse_move $qmp 16000 16500
-		qmp_mouse_click $qmp
+		set popup_anchor_x [expr {int((16000 * ($output_width - 1)) / 32767.0)}]
+		set popup_anchor_y [expr {int((16500 * ($output_height - 1)) / 32767.0)}]
+		qmp_mouse_click_pixel $qmp $popup_anchor_x $popup_anchor_y $output_width $output_height
 		after 700
 		qmp_hmp $qmp "screendump $run_dir/seyrix-popup-parent.ppm"
-		qmp_mouse_move $qmp 17400 20480
-		qmp_mouse_click $qmp
+		# The popup opens below its anchor; click its interior in guest pixels.
+		qmp_mouse_click_pixel $qmp [expr {$popup_anchor_x + 90}] \
+			[expr {$popup_anchor_y + 84}] $output_width $output_height
 		after 900
 		qmp_hmp $qmp "screendump $run_dir/seyrix-popup-nested.ppm"
 		set popup_nested_check {if grep -q 'POPUP_CONFIGURE kind=popup' /tmp/phase2c-popup.log && grep -q 'POPUP_CONFIGURE kind=nested-popup' /tmp/phase2c-popup.log; then echo PHASE2C_NESTED_POPUP=passed; else echo PHASE2C_NESTED_POPUP=failed; fi}
@@ -1648,11 +1650,10 @@ if {$phase2b} {
 		set popup_minimize_check {if grep -q 'POPUP_DONE kind=popup' /tmp/phase2c-popup.log && grep -q 'Window minimized into compositor hidden state' /tmp/seyrix-compositor.log && grep -q 'Switched to workspace 2' /tmp/seyrix-compositor.log && bash /tmp/seyrix-qemu-guest-helper.sh popup-alive; then echo PHASE2C_POPUP_MINIMIZE=passed; else echo PHASE2C_POPUP_MINIMIZE=failed; fi}
 		run_serial_check $popup_minimize_check {PHASE2C_POPUP_MINIMIZE=passed} {PHASE2C_POPUP_MINIMIZE=failed} "minimize and workspace switch while an xdg popup grab is active"
 
-		qmp_mouse_move $qmp 16000 16500
-		qmp_mouse_click $qmp
+		qmp_mouse_click_pixel $qmp $popup_anchor_x $popup_anchor_y $output_width $output_height
 		after 700
-		qmp_mouse_move $qmp 17400 20480
-		qmp_mouse_click $qmp
+		qmp_mouse_click_pixel $qmp [expr {$popup_anchor_x + 90}] \
+			[expr {$popup_anchor_y + 84}] $output_width $output_height
 		after 900
 		set popup_destroy_command {before=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); if bash /tmp/seyrix-qemu-guest-helper.sh terminate-popup; then for n in $(seq 1 30); do after=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" ]]; then break; fi; sleep 1; done; after=$(grep -c 'Window destroyed' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" ]] && pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null; then echo PHASE2C_POPUP_DESTROY=passed; else echo PHASE2C_POPUP_DESTROY=failed; fi; else echo PHASE2C_POPUP_DESTROY=failed; fi}
 		run_serial_check $popup_destroy_command {PHASE2C_POPUP_DESTROY=passed} {PHASE2C_POPUP_DESTROY=failed} "client destruction during an active nested popup grab"
@@ -1663,6 +1664,23 @@ if {$phase2b} {
 		set popup_validator_command {if seyrix-phase2c-probe-check popup /tmp/phase2c-popup.log; then echo PHASE2C_POPUP_PROTOCOL=passed; else echo PHASE2C_POPUP_PROTOCOL=failed; fi}
 		run_serial_check $popup_validator_command {PHASE2C_POPUP_PROTOCOL=passed} {PHASE2C_POPUP_PROTOCOL=failed} "xdg popup dismissal protocol probe"
 		puts "PHASE2C_PROTOCOL_PROBES=completed"
+		if {[info exists env(SEYRIX_QEMU_POPUP_ONLY)] &&
+				$env(SEYRIX_QEMU_POPUP_ONLY) eq "1"} {
+			puts "POPUP_ONLY_STOP=passed"
+			set timeout 90
+			send -- "systemctl poweroff\r"
+			expect {
+				eof {}
+				timeout {puts stderr "Timed out waiting for focused popup guest shutdown."; exit 1}
+			}
+			set popup_wait [wait]
+			if {[lindex $popup_wait 3] != 0} {
+				puts stderr "QEMU exited with status [lindex $popup_wait 3] after focused popup checks."
+				exit 1
+			}
+			puts "CLEAN_SHUTDOWN=passed"
+			exit 0
+		}
 
 		qmp_key_chord $qmp {meta_l} ret
 		set second_window_ready {for n in $(seq 1 60); do ready=1; pids=$(pgrep -u 1000 -x weston-terminal || true); count=$(printf '%s\n' "$pids" | sed '/^$/d' | wc -l); for pid in $pids; do grep -Fq "GEOMETRY_EVIDENCE event=map pid=$pid " /tmp/seyrix-compositor.log || ready=0; done; if [[ "$count" -ge 2 && "$ready" -eq 1 ]]; then break; fi; sleep 1; done; printf 'WORKSPACE_SECOND_TERMINAL_COUNT=%s\nWORKSPACE_SECOND_MAPPED_PIDS=%s\n' "$count" "$ready"; if [[ "$count" -ge 2 && "$ready" -eq 1 ]]; then echo WORKSPACE_SECOND_WINDOW_READY=passed; else echo WORKSPACE_SECOND_WINDOW_READY=failed; pgrep -a -u 1000 -x weston-terminal || true; grep 'GEOMETRY_EVIDENCE event=map' /tmp/seyrix-compositor.log | tail -n 10; fi}

@@ -48,6 +48,14 @@ The focused Phase 2D.2 KVM run passed all ten resize cases, including all eight 
 
 The full graphical run is **FAIL** (129 stages passed, 3 failed): nested popup creation, the dependent popup dismissal probe, and the visible pointer-watcher positive control. These are outside the resize correction; the run is retained at `recovery-artifacts/runs/resize-regression-acceptance-01/`. Because that full run failed, the second consecutive full KVM run is **NOT RUN**. The two-run full-acceptance gate and pointer-watcher positive-control gate remain unmet. No ISO rebuild or integrity check was needed because no image input changed.
 
+### Phase 0.2.4 nested popup regression — FIXED; focused acceptance PASS
+
+The first failing assertion in `resize-regression-acceptance-01` was nested popup creation/configure. The popup client remained alive and the root popup was visible, but the probe logged no nested-popup creation. The dependent dismissal validator then failed because that nested popup had never been created. The preserved screenshots identify the cause: the harness reused absolute QMP position `(17400,20480)` on a `1280x1385` output, which maps to approximately `(680,865)`, below the root popup. The previously passing graphical baseline used a `640x480` output, where the same input mapped to `(340,300)` inside the popup. This was a stale harness input target; compositor popup parenting, Wayland lifecycle, and synchronization did not cause the failure.
+
+`tests/qemu-graphics.exp` now derives the popup anchor from the detected guest output dimensions and uses the existing pixel-to-QMP helper to click inside the popup for both creation and lifecycle recreation. The protocol validator now requires `POPUP_DONE` for both the nested popup and its parent, so dismissal cannot pass when only the parent closes. A positive/negative validator check confirmed that a missing nested dismissal is rejected. No compositor or shell behavior changed.
+
+Two focused KVM popup-only runs passed against the retained ISO `patched-iso-04/seyrix-phase2d2-2026.12.16-x86_64.iso` (SHA-256 `bf36ab042d77ec185267d067091f32b6c745108b131b5eaa6494188743802d08`), using a private Xvfb display and a `1280x1385` guest output. The second run passed nested creation/configure, popup dismissal for both levels, workspace/minimize handling, client destruction during an active nested grab, protocol validation, and clean guest shutdown. Its evidence is retained at `recovery-artifacts/runs/phase-0.2.4-popup-focused-02/`; the run stopped before the unrelated pointer-watcher probe. Fresh Meson regression tests passed **3/3 compositor** and **5/5 shell** tests. No ISO rebuild was needed. The full graphical acceptance campaign remains **NOT RUN** pending resolution of the separate pointer-watcher failure.
+
 ## Phase 0.2 historical acceptance
 
 ## 1. Executive summary

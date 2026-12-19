@@ -56,7 +56,8 @@ case "$mode" in
     require 'POPUP_CONFIGURE kind=popup'
     require 'POPUP_CREATE kind=nested-popup'
     require 'POPUP_CONFIGURE kind=nested-popup'
-    require 'POPUP_DONE'
+    require 'POPUP_DONE kind=nested-popup'
+    require 'POPUP_DONE kind=popup'
     ;;
   *)
     echo "Unknown probe mode: $mode" >&2
