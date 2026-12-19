@@ -471,6 +471,11 @@ qmp_coordinate() {
   printf '%s' "$((point * 32767 / (extent - 1)))"
 }
 
+qmp_output_size() {
+  sed -n 's/.*Output .* active at \([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1 \2/p' \
+    "$geometry_log" | tail -n 1
+}
+
 resize_start() {
   local edge="$1" min_size="${2:-}" max_size="${3:-}" direction="${4:-normal}"
   case "$edge" in
@@ -535,6 +540,11 @@ resize_start() {
   fi
   printf '%s %s\n' "$pid" "$surface" > "$identity"
 
+  local output_width output_height output_size
+  output_size="$(qmp_output_size)"
+  read -r output_width output_height <<< "$output_size"
+  [[ "$output_width" =~ ^[1-9][0-9]*$ && "$output_height" =~ ^[1-9][0-9]*$ ]] ||
+    fail "compositor-output-size-unavailable"
   local client_x=$((x + 60))
   local client_y=$((y + 26 + 60))
   local drag_x="$client_x" drag_y="$client_y"
@@ -558,8 +568,8 @@ resize_start() {
   fi
   printf 'RESIZE_TARGET_READY edge=%s pid=%s surface=%s scene=%s,%s size=%sx%s qmp_start=%s,%s qmp_end=%s,%s\n' \
     "$edge" "$pid" "$surface" "$x" "$y" "$width" "$height" \
-    "$(qmp_coordinate "$client_x" 640)" "$(qmp_coordinate "$client_y" 480)" \
-    "$(qmp_coordinate "$drag_x" 640)" "$(qmp_coordinate "$drag_y" 480)"
+    "$(qmp_coordinate "$client_x" "$output_width")" "$(qmp_coordinate "$client_y" "$output_height")" \
+    "$(qmp_coordinate "$drag_x" "$output_width")" "$(qmp_coordinate "$drag_y" "$output_height")"
 }
 
 resize_check() {
