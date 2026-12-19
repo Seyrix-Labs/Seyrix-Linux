@@ -476,6 +476,24 @@ qmp_output_size() {
     "$geometry_log" | tail -n 1
 }
 
+coordinate_test() {
+  [[ "$(qmp_coordinate 320 640)" == 16409 &&
+     "$(qmp_coordinate 240 480)" == 16417 &&
+     "$(qmp_coordinate 500 960)" == 17083 &&
+     "$(qmp_coordinate 589 1025)" == 18847 &&
+     "$(qmp_coordinate 560 1280)" == 14346 &&
+     "$(qmp_coordinate 675 1385)" == 15981 &&
+     "$(qmp_coordinate 1279 1280)" == 32767 &&
+     "$(qmp_coordinate 1384 1385)" == 32767 ]] ||
+    fail "resolution-dependent-qmp-coordinate-conversion"
+  echo QMP_COORDINATE_CONVERSION=passed resolutions=640x480,960x1025,1280x1385
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == coordinate-test ]]; then
+  coordinate_test
+  exit 0
+fi
+
 resize_start() {
   local edge="$1" min_size="${2:-}" max_size="${3:-}" direction="${4:-normal}"
   case "$edge" in
@@ -781,9 +799,15 @@ watch_start() {
   fi
   printf '%s %s\n' "$pid" "$surface" > /tmp/seyrix-watch-pointer.identity
   local client_x=$((x + 60)) client_y=$((y + 26 + 60))
+  local output_width output_height output_size
+  output_size="$(qmp_output_size)"
+  read -r output_width output_height <<< "$output_size"
+  [[ "$output_width" =~ ^[1-9][0-9]*$ && "$output_height" =~ ^[1-9][0-9]*$ ]] ||
+    fail "compositor-output-size-unavailable-for-pointer-watcher"
   printf 'WATCH_POINTER_TARGET_READY pid=%s surface=%s scene=%s,%s size=%sx%s qmp=%s,%s\n' \
     "$pid" "$surface" "$x" "$y" "$width" "$height" \
-    "$(qmp_coordinate "$client_x" 640)" "$(qmp_coordinate "$client_y" 480)"
+    "$(qmp_coordinate "$client_x" "$output_width")" \
+    "$(qmp_coordinate "$client_y" "$output_height")"
 }
 
 watch_baseline() {
