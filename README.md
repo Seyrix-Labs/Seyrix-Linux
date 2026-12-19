@@ -63,6 +63,10 @@ SEYRIX_QEMU_WORKFLOW=phase2d2 bash tests/qemu-graphics.sh /path/to/seyrix.iso
 
 The full headless integration harness installs a temporary shell symlink under `/usr/bin` and requires root. Run it only in an authorized, disposable Arch environment. [Build guide](docs/build-guide.md) · [Compositor development](docs/compositor-development.md) · [Wayland testing](docs/wayland-testing.md) · [Historical graphical acceptance](docs/phase2d2-local-stage2-report.md)
 
+## Constitutions
+
+[ENGINEERING.md](ENGINEERING.md) defines system-wide engineering principles and release targets. [DESIGN.md](DESIGN.md) records the Seyrix Cosmic Design Language.
+
 ## Development workflow
 
 Branch from the Phase 0.1 development candidate identified in the handoff. Build and run relevant checks in isolated directories, record the source commit and results, and keep development images and machine-local material out of Git. Use separate branches for Settings, supervisor, and stabilization investigations until their acceptance checks pass. Preserve unresolved findings in each engineering report. [Agent instructions](AGENTS.md) · [Phase 0.0 assessment](docs/reports/phase-0.0-linux-foundation-assessment.md) · [Phase 0.1 handoff](docs/reports/phase-0.1-repository-consolidation.md)

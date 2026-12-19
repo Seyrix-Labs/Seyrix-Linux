@@ -22,3 +22,7 @@ verification passes and its documentation reflects the
 actual results.
 
 An incomplete task must retain a resumable checkpoint.
+
+## Constitutions
+
+Follow [ENGINEERING.md](ENGINEERING.md) for system-wide engineering and acceptance requirements and [DESIGN.md](DESIGN.md) for the Seyrix Cosmic Design Language.
