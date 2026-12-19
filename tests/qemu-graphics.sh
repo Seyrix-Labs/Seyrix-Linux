@@ -28,7 +28,12 @@ workflow="${SEYRIX_QEMU_WORKFLOW:-phase2a}"
 export SEYRIX_QEMU_WORKFLOW="$workflow"
 smp_count="${SEYRIX_QEMU_SMP:-2}"
 tcg_thread="${SEYRIX_QEMU_TCG_THREAD:-}"
+qemu_accel="${SEYRIX_QEMU_ACCEL:-tcg}"
 renderer_request="${SEYRIX_QEMU_RENDERER:-}"
+tcg_thread_display="${tcg_thread:-default}"
+if [[ "$qemu_accel" == kvm ]]; then
+  tcg_thread_display="not applicable"
+fi
 if [[ "$workflow" != phase2a && "$workflow" != phase2b && "$workflow" != phase2c && "$workflow" != phase2d2 ]]; then
   echo "Unsupported QEMU workflow: $workflow" >&2
   exit 2
@@ -39,6 +44,14 @@ if [[ ! "$smp_count" =~ ^[1-9][0-9]*$ ]] || (( smp_count > 64 )); then
 fi
 if [[ -n "$tcg_thread" && "$tcg_thread" != single && "$tcg_thread" != multi ]]; then
   echo "SEYRIX_QEMU_TCG_THREAD must be single or multi when set." >&2
+  exit 2
+fi
+if [[ "$qemu_accel" != tcg && "$qemu_accel" != kvm ]]; then
+  echo "SEYRIX_QEMU_ACCEL must be tcg or kvm." >&2
+  exit 2
+fi
+if [[ "$qemu_accel" == kvm && -n "$tcg_thread" ]]; then
+  echo "SEYRIX_QEMU_TCG_THREAD applies only when SEYRIX_QEMU_ACCEL=tcg." >&2
   exit 2
 fi
 if [[ -n "$renderer_request" && "$renderer_request" != pixman && "$renderer_request" != gles2 ]]; then
@@ -183,13 +196,16 @@ cp "$ovmf_vars_template" "$ovmf_vars"
 qemu_args=(
   -name "$qemu_name"
 )
-if [[ -n "$tcg_thread" ]]; then
+if [[ "$qemu_accel" == kvm ]]; then
+  qemu_args+=(-machine q35,accel=kvm -cpu host)
+elif [[ -n "$tcg_thread" ]]; then
   qemu_args+=(-machine q35 -accel "tcg,thread=${tcg_thread}")
+  qemu_args+=(-cpu qemu64)
 else
   qemu_args+=(-machine q35,accel=tcg)
+  qemu_args+=(-cpu qemu64)
 fi
 qemu_args+=(
-  -cpu qemu64
   -smp "$smp_count"
   -m 4G
   -drive "if=pflash,format=raw,readonly=on,file=${ovmf_code}"
@@ -224,9 +240,9 @@ qemu_args+=(
   printf 'QEMU virtio GPU package: %s\n' "$(pacman -Q qemu-hw-display-virtio-gpu)"
   printf 'QEMU virtio VGA package: %s\n' "$(pacman -Q qemu-hw-display-virtio-vga)"
   printf 'OVMF package: %s\n' "$(pacman -Q edk2-ovmf)"
-  printf 'Display: GTK on WSLg; guest virtio-vga 2D; QEMU TCG\n'
+  printf 'Display: GTK on %s; guest virtio-vga 2D; QEMU %s\n' "${DISPLAY:-no display}" "$qemu_accel"
   printf 'RAM: 4 GiB; vCPUs: %s; machine: q35; firmware: OVMF UEFI\n' "$smp_count"
-  printf 'TCG thread mode: %s\n' "${tcg_thread:-default}"
+  printf 'TCG thread mode: %s\n' "$tcg_thread_display"
   printf 'Input: USB keyboard and USB tablet\n'
   printf 'Storage: read-only ISO only; no physical disk passthrough\n'
   printf 'QMP monitor: localhost TCP port %s\n' "$monitor_port"
@@ -255,6 +271,6 @@ else
   exit "$run_status"
 fi
 
-grep -E 'BOOT_TO_LOGIN_MS=|GRAPHICAL_BOOT_MS=|STAGE_BEGIN|STAGE_RESULT|KEYBOARD_INPUT=|POINTER_INPUT=|OUTPUT_CONFIGURATION=|PHASE2C_|PHASE2D2_|PANEL_PIXEL_ASSERTION=|WORKSPACE_|WINDOW_|COMPOSITOR_EXIT=|SESSION_EXIT=|CLEAN_SHUTDOWN=' \
+grep -E 'BOOT_TO_LOGIN_MS=|GRAPHICAL_BOOT_MS=|STAGE_BEGIN|STAGE_RESULT|KEYBOARD_INPUT=|POINTER_INPUT=|OUTPUT_CONFIGURATION=|LOGIND_|PHASE2C_|PHASE2D2_|PANEL_PIXEL_ASSERTION=|WORKSPACE_|WINDOW_|COMPOSITOR_EXIT=|SESSION_EXIT=|CLEAN_SHUTDOWN=' \
   "$run_dir/test.log"
 printf 'QEMU %s graphics test passed. Evidence: %s\n' "$workflow" "$run_dir"

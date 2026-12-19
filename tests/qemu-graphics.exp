@@ -37,6 +37,9 @@ set phase2d2 0
 set sanitizers_enabled 0
 set renderer_request ""
 set egl_lifecycle_control 0
+set logind_recovery_enabled 0
+set logind_failure_expected 0
+set logind_recovery_only 0
 if {[info exists env(SEYRIX_QEMU_WORKFLOW)] &&
 		($env(SEYRIX_QEMU_WORKFLOW) eq "phase2b" ||
 		$env(SEYRIX_QEMU_WORKFLOW) eq "phase2c" ||
@@ -62,6 +65,22 @@ if {[info exists env(SEYRIX_QEMU_RENDERER)]} {
 if {[info exists env(SEYRIX_QEMU_EGL_LIFECYCLE_CONTROL)] &&
 		$env(SEYRIX_QEMU_EGL_LIFECYCLE_CONTROL) eq "1"} {
 	set egl_lifecycle_control 1
+}
+if {[info exists env(SEYRIX_QEMU_LOGIND_RECOVERY)] &&
+		$env(SEYRIX_QEMU_LOGIND_RECOVERY) eq "1"} {
+	set logind_recovery_enabled 1
+}
+if {[info exists env(SEYRIX_QEMU_EXPECT_LOGIND_FAILURE)] &&
+		$env(SEYRIX_QEMU_EXPECT_LOGIND_FAILURE) eq "1"} {
+	set logind_failure_expected 1
+}
+if {[info exists env(SEYRIX_QEMU_LOGIND_RECOVERY_ONLY)] &&
+		$env(SEYRIX_QEMU_LOGIND_RECOVERY_ONLY) eq "1"} {
+	set logind_recovery_only 1
+}
+if {$logind_recovery_only && (!$logind_recovery_enabled || !$phase2d2 || $logind_failure_expected)} {
+	puts stderr "Recovery-only mode requires patched Phase 2D.2 logind recovery."
+	exit 2
 }
 
 proc qemu_cmdline {pid} {
@@ -688,6 +707,60 @@ if {$phase2b} {
             exit 1
         }
     }
+	if {$logind_recovery_enabled} {
+		set logind_crash_command {old_pid=$(systemctl show -p MainPID --value systemd-logind); printf 'LOGIND_OLD_PID=%s\n' "$old_pid"; kill -ABRT "$old_pid"; for n in $(seq 1 30); do new_pid=$(systemctl show -p MainPID --value systemd-logind); if [[ "$new_pid" =~ ^[1-9][0-9]*$ && "$new_pid" != "$old_pid" ]] && systemctl is-active --quiet systemd-logind; then printf 'LOGIND_NEW_PID=%s\n' "$new_pid"; echo LOGIND_RESTART=passed; break; fi; sleep 1; done; if [[ "${new_pid:-}" == "$old_pid" ]] || ! systemctl is-active --quiet systemd-logind; then echo LOGIND_RESTART=failed; fi; journalctl -b -u systemd-logind --no-pager -n 12 | tail -n 12}
+		run_serial_check $logind_crash_command {LOGIND_RESTART=passed} {LOGIND_RESTART=failed} "abort logind and verify its restart" 45
+		if {$last_serial_check_result ne "pass"} { exit 1 }
+		qmp_key_chord $qmp {meta_l shift} q
+		set logind_compositor_exit_command {for n in $(seq 1 60); do if ! pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null; then break; fi; sleep 1; done; active_session=$(loginctl show-seat seat0 -p ActiveSession --value); session_type=$(loginctl show-session "$active_session" -p Type --value 2>/dev/null || true); if ! pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null && systemctl is-active --quiet getty@tty1 && pgrep -a -u 1000 | grep -Eq ' [-]?bash$' && [[ "$session_type" == tty ]]; then echo LOGIND_COMPOSITOR_EXIT=passed; else echo LOGIND_COMPOSITOR_EXIT=failed; printf 'LOGIND_ACTIVE_SESSION=%s type=%s\n' "$active_session" "$session_type"; fi}
+		run_serial_check $logind_compositor_exit_command {LOGIND_COMPOSITOR_EXIT=passed} {LOGIND_COMPOSITOR_EXIT=failed} "exit compositor and restore the tty session" 70
+		if {$last_serial_check_result ne "pass"} { exit 1 }
+		set logind_screen "$run_dir/tty1-after-logind-crash.ppm"
+		qmp_hmp $qmp "screendump $logind_screen"
+		qmp_type $qmp "touch /tmp/seyrix-logind-keyboard-ok\n"
+		after 500
+		set logind_keyboard_check {if test -f /tmp/seyrix-logind-keyboard-ok; then echo LOGIND_TTY1_KEYBOARD=passed; else echo LOGIND_TTY1_KEYBOARD=failed; fi}
+		if {$logind_failure_expected} {
+			send -- "$logind_keyboard_check\r"
+			expect {
+				-re {LOGIND_TTY1_KEYBOARD=failed} {
+					puts "LOGIND_RECOVERY_REPRODUCTION=confirmed"
+					send -- "systemctl poweroff\r"
+					expect {
+						-re {reached target Power-Off|Powering off|reboot: Power down} {}
+						timeout {puts stderr "Timed out shutting down after reproduced logind failure."; exit 1}
+						eof {}
+					}
+					expect {
+						eof {}
+						timeout {puts stderr "QEMU remained running after the guest reported poweroff."; exit 1}
+					}
+					puts "CLEAN_SHUTDOWN=passed"
+					exit 0
+				}
+				-re {LOGIND_TTY1_KEYBOARD=passed} {puts stderr "Expected the unpatched logind failure, but tty1 input recovered."; exit 1}
+				timeout {puts stderr "Timed out checking tty1 input after logind restart."; exit 1}
+				eof {puts stderr "QEMU exited before tty1 input could be checked."; exit 1}
+			}
+		} else {
+			send -- "$logind_keyboard_check\r"
+			expect {
+				-re {LOGIND_TTY1_KEYBOARD=passed} {puts "LOGIND_TTY1_KEYBOARD=passed"}
+				-re {LOGIND_TTY1_KEYBOARD=failed} {puts stderr "TTY1 keyboard did not recover after logind restart."; exit 1}
+				timeout {puts stderr "Timed out checking tty1 input after logind restart."; exit 1}
+				eof {puts stderr "QEMU exited before tty1 input could be checked."; exit 1}
+			}
+		}
+		if {!$logind_failure_expected} {
+			qmp_type $qmp $compositor_launch_command
+			qmp_key_transition $qmp ret 1
+			after 80
+			qmp_key_transition $qmp ret 0
+			set compositor_ready_command {for n in $(seq 1 60); do if pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null && grep -q 'SEYRIX_COMPOSITOR_READY=1' /tmp/seyrix-compositor.log 2>/dev/null && grep -q 'Window mapped:' /tmp/seyrix-compositor.log 2>/dev/null; then break; fi; sleep 1; done; if pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null && grep -q 'SEYRIX_COMPOSITOR_READY=1' /tmp/seyrix-compositor.log 2>/dev/null && grep -q 'Window mapped:' /tmp/seyrix-compositor.log 2>/dev/null && pgrep -u 1000 -x weston-terminal >/dev/null && find /run/user/1000 -maxdepth 1 -type s -name 'wayland-*' -print -quit | grep -q .; then echo COMPOSITOR_READY=passed; else echo COMPOSITOR_READY=failed; fi; printf 'COMPOSITOR_LOG_BEGIN\n'; cat /tmp/seyrix-compositor.log 2>/dev/null || true; printf 'COMPOSITOR_LOG_END\n'}
+			run_serial_check $compositor_ready_command {COMPOSITOR_READY=passed} {COMPOSITOR_READY=failed} "start a fresh Seyrix session after logind recovery" 70
+			if {$last_serial_check_result ne "pass"} { exit 1 }
+		}
+	}
     expect {
         -re {COMPOSITOR_LOG_END} {}
         timeout {
@@ -703,6 +776,53 @@ if {$phase2b} {
         puts stderr "Seyrix compositor did not start or create a Wayland socket."
         exit 1
     }
+    if {$logind_recovery_only} {
+		qmp_key_chord $qmp {meta_l shift} q
+		set fallback_tty_command {for n in $(seq 1 60); do active_session=$(loginctl show-seat seat0 -p ActiveSession --value); if ! pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null && systemctl is-active --quiet getty@tty1 && [[ "$(loginctl show-session "$active_session" -p Type --value 2>/dev/null)" == tty ]]; then break; fi; sleep 1; done; if ! pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null && systemctl is-active --quiet getty@tty1 && [[ "$(loginctl show-session "$active_session" -p Type --value 2>/dev/null)" == tty ]]; then echo LOGIND_TERMINAL_EXIT=passed; else echo LOGIND_TERMINAL_EXIT=failed; printf 'LOGIND_ACTIVE_SESSION=%s type=%s getty=%s\n' "$active_session" "$(loginctl show-session "$active_session" -p Type --value 2>/dev/null || true)" "$(systemctl is-active getty@tty1 || true)"; fi}
+		run_serial_check $fallback_tty_command {LOGIND_TERMINAL_EXIT=passed} {LOGIND_TERMINAL_EXIT=failed} "restore the functional tty terminal after Seyrix exit" 45
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		qmp_type $qmp "touch /tmp/seyrix-logind-vt-keyboard-ok\n"
+		after 300
+		set fallback_keyboard_command {if test -f /tmp/seyrix-logind-vt-keyboard-ok; then echo LOGIND_FALLBACK_VT_KEYBOARD=passed; else echo LOGIND_FALLBACK_VT_KEYBOARD=failed; fi}
+		run_serial_check $fallback_keyboard_command {LOGIND_FALLBACK_VT_KEYBOARD=passed} {LOGIND_FALLBACK_VT_KEYBOARD=failed} "independently verify restored tty keyboard input" 20
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		qmp_hmp $qmp "screendump $run_dir/tty1-after-logind-recovery.ppm"
+		qmp_type $qmp "start-wayland\n"
+		set weston_fallback_command {for n in $(seq 1 120); do if test -f "/run/user/$(id -u seyrix)/seyrix-wayland-ready" && pgrep -u 1000 -x weston >/dev/null && pgrep -u 1000 -x weston-terminal >/dev/null; then break; fi; sleep 1; done; if test -f "/run/user/$(id -u seyrix)/seyrix-wayland-ready" && pgrep -u 1000 -x weston >/dev/null && pgrep -u 1000 -x weston-terminal >/dev/null; then echo PHASE2D2_WESTON_FALLBACK=passed; else echo PHASE2D2_WESTON_FALLBACK=failed; fi}
+		run_serial_check $weston_fallback_command {PHASE2D2_WESTON_FALLBACK=passed} {PHASE2D2_WESTON_FALLBACK=failed} "start the Weston software-rendering fallback" 130
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		qmp_type $qmp "exit\n"
+		set weston_exit_command {for n in $(seq 1 60); do if test ! -f "/run/user/$(id -u seyrix)/seyrix-wayland-ready" && ! pgrep -u 1000 -x weston >/dev/null && ! pgrep -u 1000 -x weston-terminal >/dev/null; then break; fi; sleep 1; done; if test ! -f "/run/user/$(id -u seyrix)/seyrix-wayland-ready" && ! pgrep -u 1000 -x weston >/dev/null && ! pgrep -u 1000 -x weston-terminal >/dev/null && systemctl is-active --quiet getty@tty1; then echo PHASE2D2_WESTON_EXIT=passed; else echo PHASE2D2_WESTON_EXIT=failed; fi}
+		run_serial_check $weston_exit_command {PHASE2D2_WESTON_EXIT=passed} {PHASE2D2_WESTON_EXIT=failed} "exit the Weston fallback without orphaned processes" 70
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		qmp_type $qmp "start-seyrix"
+		qmp_key_transition $qmp ret 1
+		after 80
+		qmp_key_transition $qmp ret 0
+		set fresh_session_command {for n in $(seq 1 60); do if [[ "$(pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' | wc -l)" -eq 2 ]] && [[ "$(pgrep -u 1000 -x weston-terminal | wc -l)" -eq 1 ]] && ! pgrep -u 1000 -x weston >/dev/null && grep -q 'Started Seyrix session process-group anchor pid=' /tmp/seyrix-compositor.log && grep -q 'Started isolated Seyrix desktop shell pid=' /tmp/seyrix-compositor.log && find /run/user/1000 -maxdepth 1 -type s -name 'wayland-*' -print -quit | grep -q .; then break; fi; sleep 1; done; if [[ "$(pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' | wc -l)" -eq 2 ]] && [[ "$(pgrep -u 1000 -x weston-terminal | wc -l)" -eq 1 ]] && ! pgrep -u 1000 -x weston >/dev/null && grep -q 'Started Seyrix session process-group anchor pid=' /tmp/seyrix-compositor.log && grep -q 'Started isolated Seyrix desktop shell pid=' /tmp/seyrix-compositor.log && find /run/user/1000 -maxdepth 1 -type s -name 'wayland-*' -print -quit | grep -q .; then echo LOGIND_FRESH_SESSION_NO_ORPHANS=passed; else echo LOGIND_FRESH_SESSION_NO_ORPHANS=failed; pgrep -a -u 1000 -f 'seyrix-compositor|weston' || true; fi}
+		run_serial_check $fresh_session_command {LOGIND_FRESH_SESSION_NO_ORPHANS=passed} {LOGIND_FRESH_SESSION_NO_ORPHANS=failed} "start a fresh Seyrix session and check process cleanup" 70
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		qmp_key_chord $qmp {meta_l shift} q
+		set final_cleanup_command {for n in $(seq 1 60); do if ! pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null && ! pgrep -u 1000 -x weston-terminal >/dev/null; then break; fi; sleep 1; done; if ! pgrep -u 1000 -f '^/usr/bin/seyrix-compositor$' >/dev/null && ! pgrep -u 1000 -x weston-terminal >/dev/null && systemctl is-active --quiet getty@tty1; then echo LOGIND_FINAL_CLEANUP=passed; else echo LOGIND_FINAL_CLEANUP=failed; fi}
+		run_serial_check $final_cleanup_command {LOGIND_FINAL_CLEANUP=passed} {LOGIND_FINAL_CLEANUP=failed} "verify session processes exit before clean guest shutdown" 70
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		puts "LOGIND_RECOVERY_ONLY=passed"
+		send -- "systemctl poweroff\r"
+		set timeout 90
+		expect {
+			-re {reached target Power-Off|Powering off|reboot: Power down} {}
+			eof {}
+			timeout {puts stderr "Timed out shutting down after logind recovery acceptance."; exit 1}
+		}
+		expect {
+			eof {}
+			timeout {puts stderr "QEMU remained running after the guest reported poweroff."; exit 1}
+		}
+		set wait_result [wait]
+		if {[lindex $wait_result 3] != 0} {puts stderr "QEMU did not exit cleanly after guest shutdown."; exit 1}
+		puts "CLEAN_SHUTDOWN=passed"
+		exit 0
+	}
     set mice [qmp_hmp $qmp "info mice"]
     if {![regexp {Mouse #([0-9]+): QEMU HID Tablet \(absolute\)} $mice -> tablet_id]} {
         puts stderr "QEMU USB tablet is not available for input."

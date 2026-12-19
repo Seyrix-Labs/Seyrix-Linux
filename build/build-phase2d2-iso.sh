@@ -12,6 +12,7 @@ compositor_build_dir="${build_root}/compositor-build"
 protocol_probe_build_dir="${build_root}/protocol-probe-build"
 shell_build_dir="${build_root}/shell-build"
 staging_dir="${build_root}/staging"
+systemd_recovery_repo="${SEYRIX_SYSTEMD_RECOVERY_REPO:-}"
 
 if (( EUID != 0 )); then
   echo "Run this script as root inside the Arch Linux build environment." >&2
@@ -85,6 +86,22 @@ ninja -C "$shell_build_dir"
 DESTDIR="$staging_dir" meson install -C "$shell_build_dir"
 
 cp -a "$repo_root/config/archiso/." "$profile_dir/"
+if [[ -n "$systemd_recovery_repo" ]]; then
+	systemd_recovery_repo="$(realpath -- "$systemd_recovery_repo")"
+	[[ -f "$systemd_recovery_repo/seyrix-systemd-recovery.db" &&
+		-f "$systemd_recovery_repo/seyrix-systemd-recovery.db.sig" &&
+		-f "$systemd_recovery_repo/systemd-262.2-2-x86_64.pkg.tar.zst" &&
+		-f "$systemd_recovery_repo/systemd-262.2-2-x86_64.pkg.tar.zst.sig" ]] || {
+		echo "Signed systemd recovery repository is incomplete: $systemd_recovery_repo" >&2
+		exit 2
+	}
+	cat >> "$profile_dir/pacman.conf" <<EOF
+
+[seyrix-systemd-recovery]
+SigLevel = Required DatabaseOptional
+Server = file://${systemd_recovery_repo}
+EOF
+fi
 # Windows Git checkouts can represent index-mode symlinks as regular files
 # containing their targets. Recreate tracked Archiso root symlinks in the
 # isolated profile so systemd enablement and device aliases work in the image.
@@ -127,6 +144,9 @@ cat "$repo_root/config/graphics-overlay/packages.x86_64" \
   "$repo_root/config/compositor-overlay/packages.x86_64" >> "$profile_dir/packages.x86_64"
 # Pacman treats CRLF package names as distinct names, so normalize the combined list.
 sed -i 's/\r$//' "$profile_dir/packages.x86_64"
+if [[ -n "$systemd_recovery_repo" ]]; then
+	printf 'seyrix-systemd-recovery/systemd\n' >> "$profile_dir/packages.x86_64"
+fi
 
 sed -i \
   -e 's/^iso_name=.*/iso_name="seyrix-phase2d2"/' \
@@ -175,6 +195,13 @@ pacman-conf --repo-list > "$metadata_dir/repositories.txt"
   printf 'Build root: %s\n' "$build_root"
   printf 'ISO output directory: %s\n' "$output_dir"
   printf 'Package signature policy: %s\n' "$(pacman-conf SigLevel)"
+  if [[ -n "$systemd_recovery_repo" ]]; then
+	printf 'Signed systemd recovery repository: %s\n' "$systemd_recovery_repo"
+	sha256sum "$systemd_recovery_repo/systemd-262.2-2-x86_64.pkg.tar.zst" \
+		"$systemd_recovery_repo/systemd-262.2-2-x86_64.pkg.tar.zst.sig" \
+		"$systemd_recovery_repo/seyrix-systemd-recovery.db.tar.gz" \
+		"$systemd_recovery_repo/seyrix-systemd-recovery.db.tar.gz.sig"
+  fi
 } > "$metadata_dir/build-environment.txt"
 (cd "$profile_dir" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) \
   > "$metadata_dir/profile-files.sha256"
@@ -197,6 +224,10 @@ fi
 
 pacman --config /dev/null --dbpath "$rootfs/var/lib/pacman" -Q \
   > "$metadata_dir/image-packages.txt"
+if [[ -n "$systemd_recovery_repo" ]] && ! grep -qx 'systemd 262.2-2' "$metadata_dir/image-packages.txt"; then
+	echo "The image did not install the signed systemd 262.2-2 recovery package." >&2
+	exit 1
+fi
 pacman --config /dev/null --dbpath "$rootfs/var/lib/pacman" -Qi \
   > "$metadata_dir/image-package-info.txt"
 pacman --config /dev/null --dbpath "$rootfs/var/lib/pacman" -Qi \

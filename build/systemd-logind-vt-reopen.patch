@@ -1,0 +1,20 @@
+--- a/src/login/logind-session.c
++++ b/src/login/logind-session.c
+@@ -1501,2 +1501,10 @@
+-        if (s->vtfd < 0)
+-                return;
++        if (s->vtfd < 0) {
++                if (s->vtnr < 1)
++                        return;
++
++                r = session_open_vt(s, /* reopen= */ false);
++                if (r < 0) {
++                        log_warning_errno(r, "Failed to reopen VT for session %s, ignoring: %m", s->id);
++                        return;
++                }
++        }
+@@ -1631,0 +1640,4 @@
++        } else if (s->vtnr > 0) {
++                r = session_open_vt(s, /* reopen= */ false);
++                if (r < 0)
++                        log_warning_errno(r, "Failed to reopen VT for session %s, continuing without it: %m", s->id);
