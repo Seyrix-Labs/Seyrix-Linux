@@ -300,6 +300,17 @@ bool seyrix_layer_shell_surface_at(struct seyrix_server *server,
 		struct seyrix_layer_surface *record;
 		wl_list_for_each(record, &server->layer_surfaces, link) {
 			if (tree->node.data == record) {
+#ifdef SEYRIX_QEMU_ACCEPTANCE_HOOKS
+			if (record->surface->namespace != NULL &&
+					strcmp(record->surface->namespace, "seyrix-desktop") == 0 &&
+					x >= 20.0 && x <= 115.0 && y >= 240.0 && y <= 380.0) {
+				wlr_log(WLR_INFO,
+					"SEYRIX_INPUT_TRACE_DESKTOP_HIT cursor=%.1f,%.1f local=%.1f,%.1f surface=%dx%d",
+					x, y, *surface_x, *surface_y,
+					scene_surface->surface->current.width,
+					scene_surface->surface->current.height);
+			}
+#endif
 				*surface = scene_surface->surface;
 				return true;
 			}
