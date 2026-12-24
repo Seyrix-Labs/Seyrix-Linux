@@ -1,0 +1,47 @@
+STAGE_BEGIN name={prepare explicit floating rule for the Phase 2C state-cycle probe} utc=2026-12-24T23:40:34Z timeout_s=20
+STAGE_RESULT name={record current QEMU test identity} result=PASS duration_ms=24
+STAGE_BEGIN name={recover from a shell executable startup failure during restart} utc=2026-12-24T23:41:05Z timeout_s=30
+STAGE_BEGIN name={read active output dimensions for pointer interaction} utc=2026-12-24T23:41:09Z timeout_s=10
+STAGE_BEGIN name={record Manual overlay baseline before desktop click} utc=2026-12-24T23:41:09Z timeout_s=10
+STAGE_BEGIN name={open the installed Manual.txt from the desktop item} utc=2026-12-24T23:41:10Z timeout_s=15
+STAGE_BEGIN name={wait for client keyboard enter before terminal typing} utc=2026-12-24T23:41:11Z timeout_s=15
+STAGE_BEGIN name={mark the first terminal's private working directory} utc=2026-12-24T23:41:12Z timeout_s=15
+STAGE_BEGIN name={clear background-input marker before pointer test} utc=2026-12-24T23:41:12Z timeout_s=10
+STAGE_BEGIN name={click exposed wallpaper beside the tiled window without losing its keyboard focus} utc=2026-12-24T23:41:14Z timeout_s=20
+STAGE_BEGIN name={record mapped-window baseline before valid launcher execution} utc=2026-12-24T23:41:14Z timeout_s=10
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:41:14Z timeout_s=10
+STAGE_BEGIN name={wait for the launcher surface and keyboard focus before search input} utc=2026-12-24T23:41:14Z timeout_s=15
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:41:14Z timeout_s=10
+STAGE_BEGIN name={clear terminal focus identity before input check} utc=2026-12-24T23:41:15Z timeout_s=10
+STAGE_BEGIN name={read terminal identity after Escape dismisses the launcher} utc=2026-12-24T23:41:16Z timeout_s=15
+STAGE_BEGIN name={record launcher map count before search input} utc=2026-12-24T23:41:16Z timeout_s=10
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:41:16Z timeout_s=10
+STAGE_BEGIN name={wait for the remapped launcher surface before search input} utc=2026-12-24T23:41:16Z timeout_s=15
+STAGE_BEGIN name={clear foreground identity marker after launcher app launch} utc=2026-12-24T23:41:16Z timeout_s=10
+STAGE_BEGIN name={read the focused terminal after launcher execution} utc=2026-12-24T23:41:17Z timeout_s=10
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:41:17Z timeout_s=10
+STAGE_BEGIN name={reject a launcher entry whose TryExec target is missing} utc=2026-12-24T23:41:18Z timeout_s=20
+STAGE_BEGIN name={record switcher surface baseline before MRU keyboard test} utc=2026-12-24T23:41:19Z timeout_s=10
+STAGE_BEGIN name={clear switcher target identity before keyboard test} utc=2026-12-24T23:41:19Z timeout_s=10
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:41:19Z timeout_s=10
+STAGE_BEGIN name={wait for switcher mapping before navigating} utc=2026-12-24T23:41:19Z timeout_s=15
+STAGE_RESULT name={wait for switcher mapping before navigating} result=PASS duration_ms=36
+STAGE_BEGIN name={navigate with an arrow key and activate the previously focused terminal} utc=2026-12-24T23:41:21Z timeout_s=20
+STAGE_BEGIN name={record second switcher surface baseline} utc=2026-12-24T23:41:21Z timeout_s=10
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:41:21Z timeout_s=10
+STAGE_RESULT name={wait for sequence switcher mapping} result=PASS duration_ms=40
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:41:22Z timeout_s=10
+STAGE_BEGIN name={verify Super+Tab's default MRU selection activates the other window} utc=2026-12-24T23:41:23Z timeout_s=20
+STAGE_BEGIN name={record single-window switcher baseline after window destruction} utc=2026-12-24T23:41:23Z timeout_s=10
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:41:23Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:41:24Z timeout_s=10
+STAGE_BEGIN name={show the surviving window after the other switcher entry is destroyed} utc=2026-12-24T23:41:25Z timeout_s=20
+STAGE_BEGIN name={record launcher surface baseline before crash-recovery test} utc=2026-12-24T23:41:25Z timeout_s=10
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:41:25Z timeout_s=10
+STAGE_BEGIN name={confirm launcher surface is open before killing the shell} utc=2026-12-24T23:41:25Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:41:25Z timeout_s=10
+STAGE_BEGIN name={restart the shell after a SIGKILL while an overlay is open} utc=2026-12-24T23:41:25Z timeout_s=20
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:41:30Z timeout_s=15
+STAGE_BEGIN name={clear crash focus identity} utc=2026-12-24T23:41:30Z timeout_s=10
+STAGE_BEGIN name={restore terminal input focus after shell crash with launcher visible} utc=2026-12-24T23:41:30Z timeout_s=20
+STAGE_BEGIN name={restore one terminal before existing compositor regression checks} utc=2026-12-24T23:41:30Z timeout_s=15

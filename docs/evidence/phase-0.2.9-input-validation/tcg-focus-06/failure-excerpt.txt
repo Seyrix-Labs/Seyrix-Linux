@@ -1,0 +1,42 @@
+[23:24:39.763520] {Default Queue} wl_keyboard#10.repeat_info(25, 600)
+[23:24:41.399485] {Default Queue} wl_keyboard#13.repeat_info(25, 600)
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=44
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=35
+/tmp/seyrix-firstSTAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=33
+FOCUSED_SEQUENCE=1 result=PASS
+/tmp/seyrix-firstSTAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=81
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=86
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=56
+FOCUSED_SEQUENCE=2 result=PASS
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=88
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=42
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=38
+FOCUSED_SEQUENCE=3 result=PASS
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=35
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=47
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=80
+FOCUSED_SEQUENCE=4 result=PASS
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=68
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=41
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=39
+FOCUSED_SEQUENCE=5 result=PASS
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=41
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=81
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=35
+FOCUSED_SEQUENCE=6 result=PASS
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=73
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=50
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=87
+FOCUSED_SEQUENCE=7 result=PASS
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=75
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=35
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=85
+FOCUSED_SEQUENCE=8 result=PASS
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=95
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=42
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=38
+FOCUSED_SEQUENCE=9 result=PASS
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=76
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=41
+SEYRIX-ROOT# STAGE_RESULT name={verify sequence terminal identity} result=INCOMPLETE reason=timeout duration_ms=30452 timeout_s=30
+SEQUENCE_IDENTITY=failed expected=/tmp/seyrix-first result=incomplete

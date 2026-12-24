@@ -29,6 +29,10 @@ set qemu_pid -1
 set qemu_spawn_id -1
 set acceptance_failures 0
 set last_serial_check_result incomplete
+set input_ack_enabled 0
+set wayland_ack_enabled 0
+set wayland_pending {}
+set wayland_resync 0
 set serial_log "$run_dir/serial.log"
 set timeout 360
 if {[info exists env(SEYRIX_QEMU_ACCEL)] && $env(SEYRIX_QEMU_ACCEL) eq "tcg"} {
@@ -239,30 +243,68 @@ proc keycode_for {character} {
 }
 
 proc qmp_type {channel value} {
+	if {$::wayland_ack_enabled} {
+		set ::wayland_pending {}
+		set ::wayland_resync 1
+	}
 	set timestamp [clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}]
 	set printable_value [string map [list "\n" {\n}] $value]
 	puts "QMP_TEXT_INPUT_BEGIN utc=$timestamp text={$printable_value}"
     foreach character [split $value ""] {
         lassign [keycode_for $character] code shift
 		if {$shift} {
-			qmp_key_transition $channel shift 1
-			after 40
+			qmp_text_transition $channel shift 1
+			if {!$::wayland_ack_enabled} {after 40}
 		}
-		set down_started [clock milliseconds]
-		qmp_key_transition $channel $code 1
-		set down_acknowledged [clock milliseconds]
-		after 10
-		set up_started [clock milliseconds]
-		qmp_key_transition $channel $code 0
-		set up_acknowledged [clock milliseconds]
-		puts "QMP_KEY_EVENT qcode=$code down_ack_ms=[expr {$down_acknowledged - $down_started}] held_ms=[expr {$up_started - $down_acknowledged}] up_ack_ms=[expr {$up_acknowledged - $up_started}]"
+		# Release before waiting on guest observers so slow TCG cannot trigger key repeat.
+		qmp_key_transition $channel $code 1 1
+		qmp_key_transition $channel $code 0 1
+		wait_key_transition $code 1
+		wait_key_transition $code 0
+		qmp_text_transition $channel $code 1 1
+		qmp_text_transition $channel $code 0 1
 		if {$shift} {
-			after 40
-			qmp_key_transition $channel shift 0
+			if {!$::wayland_ack_enabled} {after 40}
+			qmp_text_transition $channel shift 0
 		}
-		after 150
+		if {!$::wayland_ack_enabled} {after 150}
     }
 	puts "QMP_TEXT_INPUT_END utc=[clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}]"
+}
+
+proc qmp_text_transition {channel key down {sent 0}} {
+    if {!$sent} {qmp_key_transition $channel $key $down}
+    if {!$::wayland_ack_enabled} {return}
+    set expected [list $::last_input_code $down]
+    set saved_timeout $::timeout
+    set ::timeout 8
+    set deadline [expr {[clock seconds] + 8}]
+    while {1} {
+        while {[llength $::wayland_pending] == 0} {
+            set received 0
+            set ::timeout [expr {max(0, $deadline - [clock seconds])}]
+            expect -i $::qemu_spawn_id \
+                -re {WAYLAND_ACK code=([0-9]+) state=([01])} {
+                    lappend ::wayland_pending [list $expect_out(1,string) $expect_out(2,string)]
+                    set received 1
+                } \
+                timeout {} \
+                eof {}
+            if {!$received} {
+                puts stderr "WAYLAND_ACK_MISSING expected=$expected"
+                exit 1
+            }
+        }
+        set actual [lindex $::wayland_pending 0]
+        set ::wayland_pending [lrange $::wayland_pending 1 end]
+        if {$actual eq $expected} {break}
+        if {!$::wayland_resync || [clock seconds] >= $deadline} {
+            puts stderr "WAYLAND_ACK_MISMATCH expected=$expected actual=$actual"
+            exit 1
+        }
+    }
+    set ::wayland_resync 0
+    set ::timeout $saved_timeout
 }
 
 proc qmp_mouse_move {channel x y} {
@@ -284,27 +326,136 @@ proc qmp_mouse_click {channel} {
     qmp_exec $channel {{"execute":"input-send-event","arguments":{"device":"seyrix-display","events":[{"type":"btn","data":{"down":false,"button":"left"}}]}}}
 }
 
-proc qmp_key_transition {channel key down} {
+proc qmp_key_transition {channel key down {defer_ack 0}} {
     set state "false"
     if {$down} {
         set state "true"
     }
     set json [format {{"execute":"input-send-event","arguments":{"device":"seyrix-display","events":[{"type":"key","data":{"down":%s,"key":{"type":"qcode","data":"%s"}}}]}}} $state $key]
-    return [qmp_exec $channel $json]
+    set started [clock milliseconds]
+    set reply [qmp_exec $channel $json]
+    puts "QMP_TRANSITION qcode=$key state=$down host_ms=$started qmp_ack_ms=[expr {[clock milliseconds] - $started}]"
+    if {!$defer_ack} {wait_key_transition $key $down}
+    return $reply
+}
+
+proc wait_key_transition {key down} {
+    if {$::input_ack_enabled} {
+        set names [dict create shift LEFTSHIFT meta_l LEFTMETA ctrl LEFTCTRL alt LEFTALT \
+            ret ENTER spc SPACE esc ESC minus MINUS equal EQUAL slash SLASH dot DOT \
+            tab TAB down DOWN up UP left LEFT right RIGHT]
+        set name [string toupper $key]
+        if {[dict exists $names $key]} {set name [dict get $names $key]}
+        set expected "KEY_$name"
+        if {[wait_input_ack $expected $down 8] != 1} {
+            puts stderr "INPUT_ACK_FAILED expected=$expected/$down"
+            exit 1
+        }
+    }
+}
+
+proc wait_input_ack {expected down seconds} {
+    set saved_timeout $::timeout
+    set ::timeout $seconds
+    set matched 0
+    expect -i $::qemu_spawn_id \
+        -re {INPUT_ACK key=(KEY_[A-Z0-9_]+) code=([0-9]+) state=([01])} {
+            set ::last_input_code $expect_out(2,string)
+            set matched [expr {$expect_out(1,string) eq $expected && $expect_out(3,string) == $down}]
+            if {!$matched} {
+                set matched -1
+                puts stderr "INPUT_ACK_MISMATCH expected=$expected/$down actual=$expect_out(1,string)/$expect_out(3,string)"
+            }
+        } \
+        -re {WAYLAND_ACK code=([0-9]+) state=([01])} {
+            lappend ::wayland_pending [list $expect_out(1,string) $expect_out(2,string)]
+            exp_continue -continue_timer
+        } \
+        timeout {} \
+        eof {set matched -2; puts stderr "Guest exited waiting for input acknowledgement."}
+    set ::timeout $saved_timeout
+    return $matched
+}
+
+proc verify_terminal_identity {channel expected} {
+    run_serial_check {rm -f /tmp/s; echo SEQUENCE_RESET=ready} \
+        {SEQUENCE_RESET=ready} {SEQUENCE_RESET=failed} "reset sequence terminal identity" 10
+    if {$::last_serial_check_result ne "pass"} {exit 1}
+    qmp_type $channel "pwd > /tmp/s\n"
+    set result [run_serial_capture {for n in {1..30}; do test -s /tmp/s && break; sleep 0.5; done; cat /tmp/s 2>/dev/null || echo SEQUENCE_CWD=missing} \
+        {(/tmp/seyrix-(first|second))} {SEQUENCE_CWD=missing} "verify sequence terminal identity" 30]
+    if {[lindex $result 0] ne "pass" || [lindex $result 1] ne $expected} {
+        puts stderr "SEQUENCE_IDENTITY=failed expected=$expected result=$result"
+        qmp_hmp $channel "screendump $::run_dir/sequence-identity-failure.ppm"
+        send -i $::qemu_spawn_id -- "printf 'SEQUENCE_DIAGNOSTIC_BEGIN\\n'; ls -l /tmp/s; cat /tmp/s; pgrep -a -u 1000 -x weston-terminal; grep -E 'wl_keyboard.*(key|enter|leave|modifiers)' /tmp/seyrix-compositor.log | tail -n 100; printf 'SEQUENCE_DIAGNOSTIC_END\\n'\r"
+        set saved_timeout $::timeout
+        set ::timeout 30
+        expect -i $::qemu_spawn_id -re {SEQUENCE_DIAGNOSTIC_END} {} timeout {} eof {}
+        set ::timeout $saved_timeout
+        exit 1
+    }
+}
+
+proc overlay_baseline {name} {
+    set command [format {grep -c 'Layer shell surface mapped namespace=seyrix-%s' /tmp/seyrix-compositor.log > /tmp/seyrix-sequence-overlay || true; cat /tmp/seyrix-wl-enter-count > /tmp/seyrix-sequence-enter; echo SEQUENCE_OVERLAY_BASELINE=ready} $name]
+    run_serial_check $command {SEQUENCE_OVERLAY_BASELINE=ready} {SEQUENCE_OVERLAY_BASELINE=failed} "record sequence $name baseline" 10
+    if {$::last_serial_check_result ne "pass"} {exit 1}
+}
+
+proc enter_baseline {} {
+    run_serial_check {cat /tmp/seyrix-wl-enter-count > /tmp/seyrix-sequence-enter; echo WL_BASELINE=ready} \
+        {WL_BASELINE=ready} {WL_BASELINE=failed} "record client keyboard enter baseline" 10
+    if {$::last_serial_check_result ne "pass"} {exit 1}
+}
+
+proc wait_keyboard_enter {} {
+    run_serial_check {before=$(cat /tmp/seyrix-sequence-enter); for n in $(seq 1 100); do after=$(cat /tmp/seyrix-wl-enter-count); [[ "$after" -gt "$before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" ]]; then echo WL_FOCUS=ready; else echo WL_FOCUS=failed; fi} \
+        {WL_FOCUS=ready} {WL_FOCUS=failed} "wait for client keyboard enter" 15
+    if {$::last_serial_check_result ne "pass"} {exit 1}
+}
+
+proc wait_overlay {name} {
+    set command [format {before=$(cat /tmp/seyrix-sequence-overlay); enter_before=$(cat /tmp/seyrix-sequence-enter); for n in $(seq 1 100); do after=$(grep -c 'Layer shell surface mapped namespace=seyrix-%s' /tmp/seyrix-compositor.log || true); entered=$(cat /tmp/seyrix-wl-enter-count); [[ "$after" -gt "$before" && "$entered" -gt "$enter_before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" && "$entered" -gt "$enter_before" ]]; then echo SEQUENCE_OVERLAY=ready; else echo SEQUENCE_OVERLAY=failed; fi} $name]
+    run_serial_check $command {SEQUENCE_OVERLAY=ready} {SEQUENCE_OVERLAY=failed} "wait for sequence $name mapping" 15
+    if {$::last_serial_check_result ne "pass"} {exit 1}
+}
+
+proc focused_input_sequences {channel foreground other} {
+    for {set iteration 1} {$iteration <= 10} {incr iteration} {
+        overlay_baseline launcher
+        qmp_key_chord $channel {meta_l} spc
+        wait_overlay launcher
+        enter_baseline
+        qmp_key_chord $channel {} esc
+        wait_keyboard_enter
+        verify_terminal_identity $channel $other
+        foreach expected [list $foreground $other] {
+            overlay_baseline switcher
+            qmp_key_transition $channel meta_l 1
+            qmp_key_transition $channel tab 1
+            qmp_key_transition $channel tab 0
+            wait_overlay switcher
+            enter_baseline
+            qmp_key_transition $channel meta_l 0
+            wait_keyboard_enter
+            verify_terminal_identity $channel $expected
+        }
+        puts "FOCUSED_SEQUENCE=$iteration result=PASS"
+    }
 }
 
 proc qmp_key_chord {channel modifiers key} {
     foreach modifier $modifiers {
         qmp_key_transition $channel $modifier 1
-        after 80
+        if {!$::wayland_ack_enabled} {after 80}
     }
     qmp_key_transition $channel $key 1
-    after 100
+    if {!$::wayland_ack_enabled} {after 100}
     qmp_key_transition $channel $key 0
-    after 80
+    if {!$::wayland_ack_enabled} {after 80}
     foreach modifier [lreverse $modifiers] {
         qmp_key_transition $channel $modifier 0
-        after 80
+        if {!$::wayland_ack_enabled} {after 80}
     }
 }
 
@@ -376,6 +527,70 @@ proc install_guest_helper {helper_path} {
             puts stderr "QEMU exited while installing the guest helper."
             exit 1
         }
+    set timeout $saved_timeout
+}
+
+proc install_input_trace {} {
+    global qemu_spawn_id timeout run_dir
+    set path [file join [file dirname [file normalize [info script]]] qemu-input-trace.sh]
+    set channel [open $path r]
+    set source [read $channel]
+    close $channel
+    set binary [open "$run_dir/seyrix-libinput-trace" rb]
+    set encoded [binary encode base64 -maxlen 76 [read $binary]]
+    close $binary
+    send -i $qemu_spawn_id -- "base64 -d > /tmp/seyrix-libinput-trace <<'SEYRIX_BINARY_EOF'\r"
+    send -i $qemu_spawn_id -- [string map [list "\n" "\r"] $encoded]
+    send -i $qemu_spawn_id -- "\rSEYRIX_BINARY_EOF\rchmod +x /tmp/seyrix-libinput-trace\r"
+    send -i $qemu_spawn_id -- "cat > /tmp/seyrix-input-trace.sh <<'SEYRIX_TRACE_EOF'\r"
+    send -i $qemu_spawn_id -- [string map [list "\n" "\r"] $source]
+    send -i $qemu_spawn_id -- "\rSEYRIX_TRACE_EOF\rbash /tmp/seyrix-input-trace.sh && echo INPUT_TRACE_READY=passed || echo INPUT_TRACE_READY=failed\r"
+    expect -i $qemu_spawn_id \
+        -re {INPUT_TRACE_READY=passed} {} \
+        -re {INPUT_TRACE_READY=failed} {puts stderr "Guest input tracing failed to start."; exit 1} \
+        timeout {puts stderr "Guest input tracing timed out."; exit 1} \
+        eof {puts stderr "Guest exited starting input tracing."; exit 1}
+}
+
+proc start_input_ack {} {
+    global qemu_spawn_id timeout
+    set path [file join [file dirname [file normalize [info script]]] qemu-input-ack.sh]
+    set channel [open $path r]
+    set source [read $channel]
+    close $channel
+    send -i $qemu_spawn_id -- "cat > /tmp/seyrix-input-ack.sh <<'SEYRIX_ACK_EOF'\r"
+    send -i $qemu_spawn_id -- [string map [list "\n" "\r"] $source]
+    send -i $qemu_spawn_id -- "\rSEYRIX_ACK_EOF\rbash /tmp/seyrix-input-ack.sh </dev/null >/tmp/seyrix-input-ack.log 2>&1 &\r"
+    set saved_timeout $timeout
+    set timeout 15
+    expect -i $qemu_spawn_id \
+        -re {INPUT_ACK_READY=passed} {set ::input_ack_enabled 1} \
+        timeout {puts stderr "Guest input acknowledgement monitor did not start."; exit 1} \
+        eof {puts stderr "Guest exited starting input acknowledgement monitor."; exit 1}
+    set timeout $saved_timeout
+    if {[wait_input_ack KEY_F12 1 1] != 0} {
+        puts stderr "INPUT_MISSING_EVENT_NEGATIVE_CONTROL=failed"
+        exit 1
+    }
+    puts "INPUT_MISSING_EVENT_NEGATIVE_CONTROL=passed"
+    set path [file join [file dirname [file normalize [info script]]] qemu-wayland-ack.sh]
+    set channel [open $path r]
+    set source [read $channel]
+    close $channel
+    send -i $qemu_spawn_id -- "cat > /tmp/seyrix-wayland-ack.sh <<'SEYRIX_WL_EOF'\r"
+    send -i $qemu_spawn_id -- [string map [list "\n" "\r"] $source]
+    send -i $qemu_spawn_id -- "\rSEYRIX_WL_EOF\rbash /tmp/seyrix-wayland-ack.sh </dev/null >/tmp/seyrix-wayland-ack.log 2>&1 &\r"
+    set timeout 15
+    expect -i $qemu_spawn_id \
+        -re {WAYLAND_ACK_READY=passed} {set ::wayland_ack_enabled 1} \
+        timeout {
+            puts stderr "Guest Wayland acknowledgement monitor did not start."
+            send -i $qemu_spawn_id -- "cat /tmp/seyrix-wayland-ack.log; ls -l /tmp/seyrix-wl-enter-count /tmp/seyrix-compositor.log; echo WL_DIAGNOSTIC_END\r"
+            set timeout 10
+            expect -i $qemu_spawn_id -re {WL_DIAGNOSTIC_END} {} timeout {} eof {}
+            exit 1
+        } \
+        eof {puts stderr "Guest exited starting Wayland acknowledgement monitor."; exit 1}
     set timeout $saved_timeout
 }
 
@@ -703,6 +918,11 @@ if {$phase2b} {
         set wm_probe_config_command "mkdir -p $wm_config_home/seyrix && chmod 755 $wm_config_home $wm_config_home/seyrix && printf 'version=1\\ndefault_mode=hybrid\\napp_id.7365797269782e706861736532632d70726f6265=floating\\n' > $wm_config_home/seyrix/window-management.conf && chmod 644 $wm_config_home/seyrix/window-management.conf && chown 1000:1000 $wm_config_home $wm_config_home/seyrix $wm_config_home/seyrix/window-management.conf && echo WM_TEST_CONFIG=ready"
         run_serial_check $wm_probe_config_command {WM_TEST_CONFIG=ready} {WM_TEST_CONFIG=failed} "prepare explicit floating rule for the Phase 2C state-cycle probe" 20
     }
+    set input_trace 0
+    if {[info exists env(SEYRIX_QEMU_INPUT_TRACE)] && $env(SEYRIX_QEMU_INPUT_TRACE) eq "1"} {
+        set input_trace 1
+        install_input_trace
+    }
     set compositor_launch_command "start-seyrix"
     if {$sanitizers_enabled} {
         set compositor_launch_command "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 start-seyrix"
@@ -712,6 +932,9 @@ if {$phase2b} {
     }
     if {$renderer_request ne ""} {
         set compositor_launch_command "WLR_RENDERER=$renderer_request $compositor_launch_command"
+    }
+    if {$phase2d2 || $input_trace} {
+        set compositor_launch_command "WAYLAND_DEBUG=client $compositor_launch_command"
     }
     qmp_type $qmp $compositor_launch_command
     set compositor_command_started [clock milliseconds]
@@ -881,6 +1104,7 @@ if {$phase2b} {
     set graphics_ms [expr {[clock milliseconds] - $boot_started}]
     puts "GRAPHICAL_BOOT_MS=$graphics_ms"
 	if {$phase2d2} {
+        start_input_ack
 		set timeout 240
 		set shell_ready_command {mkdir -p /tmp/seyrix-first /tmp/seyrix-second; shell_pid=$(pgrep -u 1000 -x seyrix-shell | head -n 1); terminal_pid=$(pgrep -u 1000 -x weston-terminal | head -n 1); shell_uid=$(test -n "$shell_pid" && awk '/^Uid:/ {print $2}' "/proc/$shell_pid/status"); printf 'PHASE2D2_SHELL_PID=%s\nPHASE2D2_SHELL_UID=%s\n' "$shell_pid" "$shell_uid"; if [[ -n "$shell_pid" && "$shell_uid" == 1000 && -n "$terminal_pid" && -r /usr/share/seyrix/Manual.txt ]]; then echo PHASE2D2_SHELL_READY=passed; else echo PHASE2D2_SHELL_READY=failed; fi}
 		run_serial_check $shell_ready_command {PHASE2D2_SHELL_READY=passed} {PHASE2D2_SHELL_READY=failed} "verify native shell and terminal run as the seyrix user" 20
@@ -911,9 +1135,14 @@ if {$phase2b} {
 		after 300
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-desktop-after-manual.ppm"
 
+		set enter_baseline {cat /tmp/seyrix-wl-enter-count > /tmp/seyrix-wl-enter-baseline; echo WL_ENTER_BASELINE=ready}
+		run_serial_check $enter_baseline {WL_ENTER_BASELINE=ready} {WL_ENTER_BASELINE=failed} "record keyboard enter count before opening the terminal" 10
 		qmp_key_chord $qmp {meta_l} ret
 		set first_terminal_command {for n in $(seq 1 100); do terminal_pid=$(pgrep -u 1000 -x weston-terminal | head -n 1); child_pid=$(pgrep -P "$terminal_pid" -x bash 2>/dev/null | head -n 1); child_tty=$(test -n "$child_pid" && readlink "/proc/$child_pid/fd/0" 2>/dev/null || true); mapped=$(grep -c 'Window mapped:' /tmp/seyrix-compositor.log || true); if [[ -n "$terminal_pid" && -n "$child_pid" && "$child_tty" == /dev/pts/* && "$mapped" -ge 2 ]]; then break; fi; sleep 0.1; done; printf 'PHASE2D2_TERMINAL_PID=%s\nPHASE2D2_TERMINAL_SHELL_PID=%s\nPHASE2D2_TERMINAL_SHELL_TTY=%s\n' "${terminal_pid:-missing}" "${child_pid:-missing}" "${child_tty:-missing}"; if [[ -n "$terminal_pid" && -n "$child_pid" && "$child_tty" == /dev/pts/* && "$mapped" -ge 2 ]]; then echo PHASE2D2_TERMINAL_RESTORED=passed; else echo PHASE2D2_TERMINAL_RESTORED=failed; fi}
 		run_serial_check $first_terminal_command {PHASE2D2_TERMINAL_RESTORED=passed} {PHASE2D2_TERMINAL_RESTORED=failed} "wait for the mapped terminal shell and PTY before input" 20
+		set enter_ready {before=$(cat /tmp/seyrix-wl-enter-baseline); for n in $(seq 1 100); do after=$(cat /tmp/seyrix-wl-enter-count); [[ "$after" -gt "$before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" ]]; then echo WL_ENTER_READY=passed; else echo WL_ENTER_READY=failed; fi}
+		run_serial_check $enter_ready {WL_ENTER_READY=passed} {WL_ENTER_READY=failed} "wait for client keyboard enter before terminal typing" 15
+		if {$last_serial_check_result ne "pass"} {exit 1}
 		set first_terminal_title_pixel "ff ff ff"
 		set first_terminal_focus_ready 0
 		set first_terminal_focus_stable_frames 0
@@ -974,11 +1203,15 @@ if {$phase2b} {
 
 		set launcher_window_map_baseline_command {grep -c 'Window mapped:' /tmp/seyrix-compositor.log > /tmp/seyrix-phase2d2-launcher-window-map-baseline || true; grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log > /tmp/seyrix-phase2d2-launcher-surface-baseline || true; echo PHASE2D2_LAUNCHER_WINDOW_BASELINE=ready}
 		run_serial_check $launcher_window_map_baseline_command {PHASE2D2_LAUNCHER_WINDOW_BASELINE=ready} {PHASE2D2_LAUNCHER_WINDOW_BASELINE=failed} "record mapped-window baseline before valid launcher execution" 10
+		overlay_baseline launcher
 		qmp_key_chord $qmp {meta_l} spc
+		wait_overlay launcher
 		set launcher_surface_ready_command {before=$(cat /tmp/seyrix-phase2d2-launcher-surface-baseline); for n in $(seq 1 100); do after=$(grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log || true); [[ "$after" -gt "$before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" ]]; then echo "PHASE2D2_LAUNCHER_SURFACE_READY=passed maps=$after baseline=$before"; else echo PHASE2D2_LAUNCHER_SURFACE_READY=failed; fi}
 		run_serial_check $launcher_surface_ready_command {PHASE2D2_LAUNCHER_SURFACE_READY=passed} {PHASE2D2_LAUNCHER_SURFACE_READY=failed} "wait for the launcher surface and keyboard focus before search input" 15
 		if {$last_serial_check_result ne "pass"} {exit 1}
+		enter_baseline
 		qmp_key_chord $qmp {} esc
+		wait_keyboard_enter
 		set launcher_escape_title_pixel [ppm_pixel "$run_dir/phase2d2-terminal-first-window.ppm" 40 25]
 		set launcher_escape_background_pixel [ppm_pixel "$run_dir/phase2d2-terminal-first-window.ppm" 640 800]
 		set launcher_escape_ready 0
@@ -1018,7 +1251,9 @@ if {$phase2b} {
 		}
 		set launcher_reopen_baseline_command {grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log > /tmp/seyrix-phase2d2-launcher-reopen-baseline || true; echo PHASE2D2_LAUNCHER_REOPEN_BASELINE=ready}
 		run_serial_check $launcher_reopen_baseline_command {PHASE2D2_LAUNCHER_REOPEN_BASELINE=ready} {PHASE2D2_LAUNCHER_REOPEN_BASELINE=failed} "record launcher map count before search input" 10
+		overlay_baseline launcher
 		qmp_key_chord $qmp {meta_l} spc
+		wait_overlay launcher
 		set launcher_reopen_command {before=$(cat /tmp/seyrix-phase2d2-launcher-reopen-baseline); for n in $(seq 1 100); do after=$(grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log || true); [[ "$after" -gt "$before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" ]]; then echo "PHASE2D2_LAUNCHER_REOPEN=passed maps=$after baseline=$before"; else echo PHASE2D2_LAUNCHER_REOPEN=failed; fi}
 		run_serial_check $launcher_reopen_command {PHASE2D2_LAUNCHER_REOPEN=passed} {PHASE2D2_LAUNCHER_REOPEN=failed} "wait for the remapped launcher surface before search input" 15
 		if {$last_serial_check_result ne "pass"} {exit 1}
@@ -1030,36 +1265,11 @@ if {$phase2b} {
 		set launcher_launch_command {before=$(cat /tmp/seyrix-phase2d2-launcher-window-map-baseline); for n in $(seq 1 100); do terminal_pids=$(pgrep -u 1000 -x weston-terminal || true); count=$(printf '%s\n' "$terminal_pids" | sed '/^$/d' | wc -l); terminal_pid=$(printf '%s\n' "$terminal_pids" | tail -n 1); child_pid=$(pgrep -P "$terminal_pid" -x bash 2>/dev/null | head -n 1); child_tty=$(test -n "$child_pid" && readlink "/proc/$child_pid/fd/0" 2>/dev/null || true); mapped=$(grep -c 'Window mapped:' /tmp/seyrix-compositor.log || true); if [[ "$count" -eq 2 && "$mapped" -gt "$before" && -n "$child_pid" && "$child_tty" == /dev/pts/* ]]; then break; fi; sleep 0.1; done; shell_pid=$(pgrep -u 1000 -x seyrix-shell | head -n 1); shell_uid=$(test -n "$shell_pid" && awk '/^Uid:/ {print $2}' "/proc/$shell_pid/status"); printf 'PHASE2D2_TERMINAL_COUNT=%s\nPHASE2D2_MAPPED_BEFORE=%s\nPHASE2D2_MAPPED_AFTER=%s\nPHASE2D2_TERMINAL_PID=%s\nPHASE2D2_TERMINAL_SHELL_PID=%s\nPHASE2D2_TERMINAL_SHELL_TTY=%s\n' "$count" "$before" "$mapped" "${terminal_pid:-missing}" "${child_pid:-missing}" "${child_tty:-missing}"; if [[ "$count" -eq 2 && "$mapped" -gt "$before" && -n "$child_pid" && "$child_tty" == /dev/pts/* && "$shell_uid" == 1000 ]] && grep -q 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log; then echo PHASE2D2_LAUNCHER_SEARCH_LAUNCH=passed; else echo PHASE2D2_LAUNCHER_SEARCH_LAUNCH=failed; pgrep -a -u 1000 -x weston-terminal || true; tail -n 40 /tmp/seyrix-compositor.log; fi}
 		run_serial_check $launcher_launch_command {PHASE2D2_LAUNCHER_SEARCH_LAUNCH=passed} {PHASE2D2_LAUNCHER_SEARCH_LAUNCH=failed} "search and launch a valid XDG desktop entry with keyboard navigation" 30
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-after-launch.ppm"
-		set first_terminal_title_pixel [ppm_pixel "$run_dir/phase2d2-terminal-first-window.ppm" 40 25]
-		set second_terminal_title_y [expr {$output_height / 2 - 10}]
-		set launcher_terminal_focus_ready 0
-		set launcher_terminal_focus_stable_frames 0
-		for {set attempt 0} {$attempt < 100} {incr attempt} {
-			qmp_hmp $qmp "screendump $run_dir/phase2d2-after-launch-focus.ppm"
-			set current_title_pixel [ppm_pixel "$run_dir/phase2d2-after-launch-focus.ppm" 40 25]
-			set focused_terminal_title_pixel [ppm_pixel "$run_dir/phase2d2-after-launch-focus.ppm" 40 $second_terminal_title_y]
-			if {$current_title_pixel ne $first_terminal_title_pixel &&
-					$focused_terminal_title_pixel eq "ff ff ff"} {
-				incr launcher_terminal_focus_stable_frames
-				if {$launcher_terminal_focus_stable_frames >= 3} {
-					set launcher_terminal_focus_ready 1
-					break
-				}
-			} else {
-				set launcher_terminal_focus_stable_frames 0
-			}
-			after 100
-		}
-		if {$launcher_terminal_focus_ready} {
-			puts "PHASE2D2_LAUNCHER_TERMINAL_FOCUS_READY=passed first_title_pixel=$current_title_pixel focused_title_pixel=$focused_terminal_title_pixel"
-			set launcher_cwd_reset_command {rm -f /tmp/seyrix-launcher-terminal-cwd; echo PHASE2D2_LAUNCHER_CWD_RESET=ready}
-			run_serial_check $launcher_cwd_reset_command {PHASE2D2_LAUNCHER_CWD_RESET=ready} {PHASE2D2_LAUNCHER_CWD_RESET=failed} "clear foreground identity marker after launcher app launch" 10
-			qmp_type $qmp "pwd > /tmp/seyrix-launcher-terminal-cwd\n"
-			set launcher_window_result [run_serial_capture {for n in $(seq 1 100); do test -s /tmp/seyrix-launcher-terminal-cwd && break; sleep 0.1; done; cat /tmp/seyrix-launcher-terminal-cwd 2>/dev/null || echo PHASE2D2_LAUNCHER_FOCUS=unknown} {(/tmp/seyrix-(first|second))} {PHASE2D2_LAUNCHER_FOCUS=unknown} "read the focused terminal after launcher execution" 10]
-		} else {
-			puts stderr "PHASE2D2_LAUNCHER_TERMINAL_FOCUS_READY=failed first_title_pixel=$current_title_pixel focused_title_pixel=$focused_terminal_title_pixel"
-			set launcher_window_result [list fail]
-		}
+		set launcher_cwd_reset_command {rm -f /tmp/seyrix-launcher-terminal-cwd; echo PHASE2D2_LAUNCHER_CWD_RESET=ready}
+		run_serial_check $launcher_cwd_reset_command {PHASE2D2_LAUNCHER_CWD_RESET=ready} {PHASE2D2_LAUNCHER_CWD_RESET=failed} "clear foreground identity marker after launcher app launch" 10
+		qmp_type $qmp "pwd > /tmp/seyrix-launcher-terminal-cwd\n"
+		set launcher_window_result [run_serial_capture {for n in $(seq 1 100); do test -s /tmp/seyrix-launcher-terminal-cwd && break; sleep 0.1; done; cat /tmp/seyrix-launcher-terminal-cwd 2>/dev/null || echo PHASE2D2_LAUNCHER_FOCUS=unknown} {(/tmp/seyrix-(first|second))} {PHASE2D2_LAUNCHER_FOCUS=unknown} "read the focused terminal after launcher execution" 10]
+		qmp_hmp $qmp "screendump $run_dir/phase2d2-after-launch-focus.ppm"
 		if {[lindex $launcher_window_result 0] ne "pass" ||
 				[lindex $launcher_window_result 1] ne "/tmp/seyrix-second"} {
 			puts stderr "The selected Backup XDG entry did not create and focus its /tmp/seyrix-second terminal."
@@ -1076,40 +1286,19 @@ if {$phase2b} {
 			incr acceptance_failures
 		}
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-dock-two-windows.ppm"
+		overlay_baseline launcher
 		qmp_key_chord $qmp {meta_l} spc
+		wait_overlay launcher
 		qmp_type $qmp "Missing"
 		after 500
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-launcher-missing-entry.ppm"
 		qmp_key_chord $qmp {} ret
+		enter_baseline
 		qmp_key_chord $qmp {} esc
+		wait_keyboard_enter
 		set missing_entry_command {count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -eq 2 ]] && ! pgrep -u 1000 -f 'seyrix-missing-app' >/dev/null && pgrep -u 1000 -x seyrix-shell >/dev/null; then echo PHASE2D2_LAUNCHER_MISSING_ENTRY=passed; else echo PHASE2D2_LAUNCHER_MISSING_ENTRY=failed; fi}
 		run_serial_check $missing_entry_command {PHASE2D2_LAUNCHER_MISSING_ENTRY=passed} {PHASE2D2_LAUNCHER_MISSING_ENTRY=failed} "reject a launcher entry whose TryExec target is missing" 20
 
-		if {$focus_only} {
-			if {$acceptance_failures == 0} {
-				puts "FOCUSED_INPUT_ACCEPTANCE=passed terminal=/tmp/seyrix-first launcher=/tmp/seyrix-second negative_control=rejected"
-			} else {
-				puts stderr "FOCUSED_INPUT_ACCEPTANCE=failed failures=$acceptance_failures"
-			}
-			set focused_shutdown_command {printf 'SYSTEM_JOURNAL_BEGIN\n'; journalctl -b --no-pager -n 100; printf 'SYSTEM_JOURNAL_END\nFOCUSED_INPUT_CHECK_END\n'; systemctl poweroff}
-			send -- "$focused_shutdown_command\r"
-			set timeout 90
-			expect {
-				eof {}
-				timeout {puts stderr "Timed out waiting for focused guest shutdown."; exit 1}
-			}
-			set focused_wait [wait]
-			if {[lindex $focused_wait 3] != 0} {
-				puts stderr "QEMU exited with status [lindex $focused_wait 3] after focused guest shutdown."
-				exit 1
-			}
-			puts "CLEAN_SHUTDOWN=passed"
-			if {$acceptance_failures > 0} {
-				puts stderr "ACCEPTANCE_FAILURES=$acceptance_failures; focused guest shutdown completed."
-				exit 1
-			}
-			exit 0
-		}
 
 		set launcher_closed_pixel [ppm_pixel "$run_dir/phase2d2-dock-two-windows.ppm" 640 600]
 		set launcher_closed_stable_frames 0
@@ -1134,6 +1323,7 @@ if {$phase2b} {
 			incr acceptance_failures
 		}
 
+		if {!$focus_only} {
 		set panel_metrics_command {window_count=$(pgrep -u 1000 -x weston-terminal | wc -l); ids=$(grep 'Window mapped:' /tmp/seyrix-compositor.log | sed -n 's/.*Window mapped: app_id=\([^ ]*\).*/\1/p' | sort -u); id_count=$(printf '%s\n' "$ids" | sed '/^$/d' | wc -l); if [[ "$id_count" -eq 1 ]]; then groups=1; else groups=$window_count; fi; if [[ "$window_count" -eq 2 && "$groups" -ge 1 ]]; then echo "PHASE2D2_PANEL_METRICS=passed groups=$groups"; else echo PHASE2D2_PANEL_METRICS=failed; fi}
 		set panel_metrics_result [run_serial_capture $panel_metrics_command {PHASE2D2_PANEL_METRICS=passed groups=([0-9]+)} {PHASE2D2_PANEL_METRICS=failed} "determine running application groups for dock input coordinates" 15]
 		if {[lindex $panel_metrics_result 0] ne "pass"} {
@@ -1161,7 +1351,7 @@ if {$phase2b} {
 		after 300
 		qmp_type $qmp "pwd > /tmp/seyrix-phase2d2-dock-window-cwd\n"
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-dock-window-activated.ppm"
-		set dock_focus_command {before=$(cat /tmp/seyrix-phase2d2-workspace-one-baseline); after=$(grep -c 'Switched to workspace 1' /tmp/seyrix-compositor.log || true); cwd=$(cat /tmp/seyrix-phase2d2-dock-window-cwd 2>/dev/null || true); if [[ "$after" -gt "$before" && "$cwd" =~ ^/tmp/seyrix-(first|second)$ ]]; then echo PHASE2D2_DOCK_WINDOW_FOCUS=passed; else echo PHASE2D2_DOCK_WINDOW_FOCUS=failed; fi}
+		set dock_focus_command {before=$(cat /tmp/seyrix-phase2d2-workspace-one-baseline); for n in $(seq 1 100); do test -s /tmp/seyrix-phase2d2-dock-window-cwd && break; sleep 0.1; done; after=$(grep -c 'Switched to workspace 1' /tmp/seyrix-compositor.log || true); cwd=$(cat /tmp/seyrix-phase2d2-dock-window-cwd 2>/dev/null || true); if [[ "$after" -gt "$before" && "$cwd" =~ ^/tmp/seyrix-(first|second)$ ]]; then echo PHASE2D2_DOCK_WINDOW_FOCUS=passed; else echo PHASE2D2_DOCK_WINDOW_FOCUS=failed; fi}
 		run_serial_check $dock_focus_command {PHASE2D2_DOCK_WINDOW_FOCUS=passed} {PHASE2D2_DOCK_WINDOW_FOCUS=failed} "focus the running application from the dock across workspaces" 20
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-workspace-one-restored.ppm"
 		set dock_terminal_result [run_serial_capture {cat /tmp/seyrix-phase2d2-dock-window-cwd} {(/tmp/seyrix-(first|second))} {PHASE2D2_DOCK_WINDOW_FOCUS=unknown} "identify the terminal focused by the dock" 10]
@@ -1171,76 +1361,145 @@ if {$phase2b} {
 		}
 		set switcher_foreground [lindex $dock_terminal_result 1]
 		set switcher_other [expr {$switcher_foreground eq "/tmp/seyrix-first" ? "/tmp/seyrix-second" : "/tmp/seyrix-first"}]
+		} else {
+			set switcher_foreground $foreground_terminal
+			set switcher_other $other_terminal
+		}
 
 		set switcher_map_baseline_command {before=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); printf '%s\n' "$before" > /tmp/seyrix-phase2d2-switcher-map-baseline; echo PHASE2D2_SWITCHER_BASELINE=ready}
 		run_serial_check $switcher_map_baseline_command {PHASE2D2_SWITCHER_BASELINE=ready} {PHASE2D2_SWITCHER_BASELINE=failed} "record switcher surface baseline before MRU keyboard test" 10
 		set switcher_identity_reset_command {rm -f /tmp/seyrix-phase2d2-switcher-selected; echo PHASE2D2_SWITCHER_IDENTITY_RESET=ready}
 		run_serial_check $switcher_identity_reset_command {PHASE2D2_SWITCHER_IDENTITY_RESET=ready} {PHASE2D2_SWITCHER_IDENTITY_RESET=failed} "clear switcher target identity before keyboard test" 10
+		overlay_baseline switcher
 		qmp_key_transition $qmp meta_l 1
 		after 100
 		qmp_key_transition $qmp tab 1
 		after 80
 		qmp_key_transition $qmp tab 0
-		after 500
+		wait_overlay switcher
+		set switcher_ready_command {before=$(cat /tmp/seyrix-phase2d2-switcher-map-baseline); for n in $(seq 1 100); do after=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); [[ "$after" -gt "$before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" ]]; then echo PHASE2D2_SWITCHER_READY=passed; else echo PHASE2D2_SWITCHER_READY=failed; fi}
+		run_serial_check $switcher_ready_command {PHASE2D2_SWITCHER_READY=passed} {PHASE2D2_SWITCHER_READY=failed} "wait for switcher mapping before navigating" 15
+		if {$last_serial_check_result ne "pass"} {exit 1}
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-switcher-open.ppm"
-		qmp_key_transition $qmp down 1
+		set ::wayland_pending {}
+		set ::wayland_resync 1
+		qmp_text_transition $qmp down 1
 		after 80
-		qmp_key_transition $qmp down 0
+		qmp_text_transition $qmp down 0
 		after 300
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-switcher-navigation.ppm"
+		enter_baseline
 		qmp_key_transition $qmp meta_l 0
+		wait_keyboard_enter
 		after 500
 		qmp_type $qmp "pwd > /tmp/seyrix-phase2d2-switcher-selected\n"
-		set switcher_navigation_command [format {before=$(cat /tmp/seyrix-phase2d2-switcher-map-baseline); after=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" ]] && grep -qx '%s' /tmp/seyrix-phase2d2-switcher-selected; then echo PHASE2D2_SWITCHER_KEYBOARD_CYCLE=passed; else echo PHASE2D2_SWITCHER_KEYBOARD_CYCLE=failed; fi} $switcher_foreground]
+		set switcher_navigation_command [format {for n in $(seq 1 100); do test -s /tmp/seyrix-phase2d2-switcher-selected && break; sleep 0.1; done; before=$(cat /tmp/seyrix-phase2d2-switcher-map-baseline); after=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" ]] && grep -qx '%s' /tmp/seyrix-phase2d2-switcher-selected; then echo PHASE2D2_SWITCHER_KEYBOARD_CYCLE=passed; else echo PHASE2D2_SWITCHER_KEYBOARD_CYCLE=failed; fi} $switcher_foreground]
 		run_serial_check $switcher_navigation_command {PHASE2D2_SWITCHER_KEYBOARD_CYCLE=passed} {PHASE2D2_SWITCHER_KEYBOARD_CYCLE=failed} "navigate with an arrow key and activate the previously focused terminal" 20
 		set switcher_first_baseline_command {before=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); printf '%s\n' "$before" > /tmp/seyrix-phase2d2-switcher-first-baseline; rm -f /tmp/seyrix-phase2d2-switcher-selected; echo PHASE2D2_SWITCHER_FIRST_BASELINE=ready}
 		run_serial_check $switcher_first_baseline_command {PHASE2D2_SWITCHER_FIRST_BASELINE=ready} {PHASE2D2_SWITCHER_FIRST_BASELINE=failed} "record second switcher surface baseline" 10
+		overlay_baseline switcher
 		qmp_key_transition $qmp meta_l 1
 		after 100
 		qmp_key_transition $qmp tab 1
 		after 80
 		qmp_key_transition $qmp tab 0
+		wait_overlay switcher
 		after 500
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-switcher-mru-default.ppm"
+		enter_baseline
 		qmp_key_transition $qmp meta_l 0
+		wait_keyboard_enter
 		after 500
 		qmp_type $qmp "pwd > /tmp/seyrix-phase2d2-switcher-selected\n"
-		set switcher_default_command [format {before=$(cat /tmp/seyrix-phase2d2-switcher-first-baseline); after=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" ]] && grep -qx '%s' /tmp/seyrix-phase2d2-switcher-selected; then echo PHASE2D2_SWITCHER_MRU_ORDER=passed; else echo PHASE2D2_SWITCHER_MRU_ORDER=failed; fi} $switcher_other]
+		set switcher_default_command [format {for n in $(seq 1 100); do test -s /tmp/seyrix-phase2d2-switcher-selected && break; sleep 0.1; done; before=$(cat /tmp/seyrix-phase2d2-switcher-first-baseline); after=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" ]] && grep -qx '%s' /tmp/seyrix-phase2d2-switcher-selected; then echo PHASE2D2_SWITCHER_MRU_ORDER=passed; else echo PHASE2D2_SWITCHER_MRU_ORDER=failed; fi} $switcher_other]
 		run_serial_check $switcher_default_command {PHASE2D2_SWITCHER_MRU_ORDER=passed} {PHASE2D2_SWITCHER_MRU_ORDER=failed} "verify Super+Tab's default MRU selection activates the other window" 20
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		if {$focus_only && [info exists env(SEYRIX_QEMU_ACCEL)] && $env(SEYRIX_QEMU_ACCEL) eq "tcg"} {
+			focused_input_sequences $qmp $switcher_foreground $switcher_other
+		}
 
 		qmp_key_chord $qmp {meta_l} q
 		set close_test_window_command {for n in $(seq 1 20); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -eq 1 ]]; then break; fi; sleep 0.2; done; if [[ "$count" -eq 1 ]]; then echo PHASE2D2_WINDOW_REMOVAL=passed; else echo PHASE2D2_WINDOW_REMOVAL=failed; pgrep -a -u 1000 -x weston-terminal || true; fi}
 		run_serial_check $close_test_window_command {PHASE2D2_WINDOW_REMOVAL=passed} {PHASE2D2_WINDOW_REMOVAL=failed} "remove the launcher test window without stale process state" 15
 		set single_window_switcher_baseline_command {before=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); printf '%s\n' "$before" > /tmp/seyrix-phase2d2-single-switcher-baseline; rm -f /tmp/seyrix-phase2d2-switcher-selected; echo PHASE2D2_SINGLE_SWITCHER_BASELINE=ready}
 		run_serial_check $single_window_switcher_baseline_command {PHASE2D2_SINGLE_SWITCHER_BASELINE=ready} {PHASE2D2_SINGLE_SWITCHER_BASELINE=failed} "record single-window switcher baseline after window destruction" 10
+		overlay_baseline switcher
 		qmp_key_transition $qmp meta_l 1
 		after 100
 		qmp_key_transition $qmp tab 1
 		after 80
 		qmp_key_transition $qmp tab 0
+		wait_overlay switcher
 		after 500
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-switcher-after-window-destroy.ppm"
+		enter_baseline
 		qmp_key_transition $qmp meta_l 0
+		wait_keyboard_enter
 		after 300
 		qmp_type $qmp "pwd > /tmp/seyrix-phase2d2-switcher-selected\n"
-		set stale_window_command [format {before=$(cat /tmp/seyrix-phase2d2-single-switcher-baseline); after=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$after" -gt "$before" && "$count" -eq 1 ]] && grep -qx '%s' /tmp/seyrix-phase2d2-switcher-selected; then echo PHASE2D2_SWITCHER_STALE_WINDOW=passed; else echo PHASE2D2_SWITCHER_STALE_WINDOW=failed; fi} $switcher_foreground]
+		set stale_window_command [format {for n in $(seq 1 100); do test -s /tmp/seyrix-phase2d2-switcher-selected && break; sleep 0.1; done; before=$(cat /tmp/seyrix-phase2d2-single-switcher-baseline); after=$(grep -c 'Layer shell surface mapped namespace=seyrix-switcher' /tmp/seyrix-compositor.log || true); count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$after" -gt "$before" && "$count" -eq 1 ]] && grep -qx '%s' /tmp/seyrix-phase2d2-switcher-selected; then echo PHASE2D2_SWITCHER_STALE_WINDOW=passed; else echo PHASE2D2_SWITCHER_STALE_WINDOW=failed; fi} $switcher_foreground]
 		run_serial_check $stale_window_command {PHASE2D2_SWITCHER_STALE_WINDOW=passed} {PHASE2D2_SWITCHER_STALE_WINDOW=failed} "show the surviving window after the other switcher entry is destroyed" 20
 
 		set launcher_map_baseline_command {before=$(grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log || true); printf '%s\n' "$before" > /tmp/seyrix-phase2d2-launcher-map-baseline; echo PHASE2D2_CRASH_LAUNCHER_BASELINE=ready}
 		run_serial_check $launcher_map_baseline_command {PHASE2D2_CRASH_LAUNCHER_BASELINE=ready} {PHASE2D2_CRASH_LAUNCHER_BASELINE=failed} "record launcher surface baseline before crash-recovery test" 10
+		overlay_baseline launcher
 		qmp_key_chord $qmp {meta_l} spc
+		wait_overlay launcher
 		after 300
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-launcher-before-shell-crash.ppm"
-		set launcher_map_open_command {before=$(cat /tmp/seyrix-phase2d2-launcher-map-baseline); after=$(grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log || true); if [[ "$after" -gt "$before" ]]; then echo PHASE2D2_CRASH_LAUNCHER_OPEN=passed; else echo PHASE2D2_CRASH_LAUNCHER_OPEN=failed; fi}
+		set launcher_map_open_command {before=$(cat /tmp/seyrix-phase2d2-launcher-map-baseline); for n in $(seq 1 100); do after=$(grep -c 'Layer shell surface mapped namespace=seyrix-launcher' /tmp/seyrix-compositor.log || true); [[ "$after" -gt "$before" ]] && break; sleep 0.1; done; if [[ "$after" -gt "$before" ]]; then echo PHASE2D2_CRASH_LAUNCHER_OPEN=passed; else echo PHASE2D2_CRASH_LAUNCHER_OPEN=failed; fi}
 		run_serial_check $launcher_map_open_command {PHASE2D2_CRASH_LAUNCHER_OPEN=passed} {PHASE2D2_CRASH_LAUNCHER_OPEN=failed} "confirm launcher surface is open before killing the shell" 10
 		set shell_crash_command {before=$(grep -c 'Started isolated Seyrix desktop shell' /tmp/seyrix-compositor.log || true); shell_pid=$(pgrep -u 1000 -x seyrix-shell | head -n 1); if [[ -z "$shell_pid" ]]; then echo PHASE2D2_SHELL_CRASH_RESTART=failed; else kill -KILL "$shell_pid"; for n in $(seq 1 40); do started=$(grep -c 'Started isolated Seyrix desktop shell' /tmp/seyrix-compositor.log || true); if [[ "$started" -gt "$before" ]]; then break; fi; sleep 0.25; done; started=$(grep -c 'Started isolated Seyrix desktop shell' /tmp/seyrix-compositor.log || true); if [[ "$started" -gt "$before" ]] && pgrep -u 1000 -x seyrix-shell >/dev/null && grep -q 'Seyrix shell exited; compositor remains available' /tmp/seyrix-compositor.log; then echo PHASE2D2_SHELL_CRASH_RESTART=passed; else echo PHASE2D2_SHELL_CRASH_RESTART=failed; tail -n 50 /tmp/seyrix-compositor.log; fi; fi}
+		enter_baseline
 		run_serial_check $shell_crash_command {PHASE2D2_SHELL_CRASH_RESTART=passed} {PHASE2D2_SHELL_CRASH_RESTART=failed} "restart the shell after a SIGKILL while an overlay is open" 20
-		qmp_type $qmp "touch /tmp/seyrix-phase2d2-crash-focus\n"
-		set crash_focus_command {if test -f /tmp/seyrix-phase2d2-crash-focus; then echo PHASE2D2_CRASH_OVERLAY_FOCUS=passed; else echo PHASE2D2_CRASH_OVERLAY_FOCUS=failed; fi}
+		wait_keyboard_enter
+		set crash_focus_reset {rm -f /tmp/seyrix-phase2d2-crash-focus; echo PHASE2D2_CRASH_FOCUS_RESET=ready}
+		run_serial_check $crash_focus_reset {PHASE2D2_CRASH_FOCUS_RESET=ready} {PHASE2D2_CRASH_FOCUS_RESET=failed} "clear crash focus identity" 10
+		qmp_type $qmp "pwd > /tmp/seyrix-phase2d2-crash-focus\n"
+		set crash_focus_command [format {for n in $(seq 1 100); do test -s /tmp/seyrix-phase2d2-crash-focus && break; sleep 0.1; done; if grep -qx '%s' /tmp/seyrix-phase2d2-crash-focus; then echo PHASE2D2_CRASH_OVERLAY_FOCUS=passed; else echo PHASE2D2_CRASH_OVERLAY_FOCUS=failed; fi} $switcher_foreground]
 		run_serial_check $crash_focus_command {PHASE2D2_CRASH_OVERLAY_FOCUS=passed} {PHASE2D2_CRASH_OVERLAY_FOCUS=failed} "restore terminal input focus after shell crash with launcher visible" 20
 		qmp_hmp $qmp "screendump $run_dir/phase2d2-shell-restarted.ppm"
 		set cleanup_test_window_command {for n in $(seq 1 20); do count=$(pgrep -u 1000 -x weston-terminal | wc -l); if [[ "$count" -eq 1 ]]; then break; fi; sleep 0.2; done; if [[ "$count" -eq 1 ]]; then echo PHASE2D2_TEST_WINDOW_CLEANUP=passed; else echo PHASE2D2_TEST_WINDOW_CLEANUP=failed; fi}
 		run_serial_check $cleanup_test_window_command {PHASE2D2_TEST_WINDOW_CLEANUP=passed} {PHASE2D2_TEST_WINDOW_CLEANUP=failed} "restore one terminal before existing compositor regression checks" 15
+		if {$focus_only} {
+			if {$input_trace} {
+				send -i $qemu_spawn_id -- "printf 'INPUT_TRACE_BEGIN\\n'; cat /tmp/seyrix-evtest.log /tmp/seyrix-libinput.log; grep -E 'wl_keyboard.*(key|enter|leave|modifiers)' /tmp/seyrix-compositor.log; printf 'INPUT_TRACE_END\\n'\r"
+				expect -i $qemu_spawn_id \
+					-re {INPUT_TRACE_END} {} \
+					timeout {puts stderr "Input trace collection timed out."; exit 1} \
+					eof {puts stderr "Guest exited collecting input trace."; exit 1}
+			}
+			if {$acceptance_failures == 0} {
+				puts "FOCUSED_INPUT_ACCEPTANCE=passed terminal=/tmp/seyrix-first launcher=/tmp/seyrix-second negative_control=rejected"
+			} else {
+				puts stderr "FOCUSED_INPUT_ACCEPTANCE=failed failures=$acceptance_failures"
+			}
+			set focused_shutdown_command {printf 'SYSTEM_JOURNAL_BEGIN\n'; journalctl -b --no-pager -n 100; printf 'SYSTEM_JOURNAL_END\nFOCUSED_INPUT_CHECK_END\n'; systemctl poweroff}
+			send -- "$focused_shutdown_command\r"
+			set timeout 90
+			expect {
+				-re {reboot: Power down|Reached target Power-Off|Reached target System Power Off} {}
+				eof {puts stderr "QEMU exited before guest poweroff was observed."; exit 1}
+				timeout {puts stderr "Timed out waiting for guest poweroff."; exit 1}
+			}
+			expect {
+				eof {}
+				timeout {puts stderr "Timed out waiting for focused guest shutdown."; exit 1}
+			}
+			set focused_wait [wait]
+			if {[lindex $focused_wait 3] != 0} {
+				puts stderr "QEMU exited with status [lindex $focused_wait 3] after focused guest shutdown."
+				exit 1
+			}
+			puts "CLEAN_SHUTDOWN=passed"
+			if {$acceptance_failures > 0} {
+				puts stderr "ACCEPTANCE_FAILURES=$acceptance_failures; focused guest shutdown completed."
+				exit 1
+			}
+			exit 0
+		}
+
+		set wayland_ack_enabled 0
 		puts "PHASE2D2_INTERACTIONS=complete"
 	}
 

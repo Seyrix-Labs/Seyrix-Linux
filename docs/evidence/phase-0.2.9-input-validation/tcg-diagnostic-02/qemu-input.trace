@@ -1,0 +1,1267 @@
+input_event_key_qcode con 0, key qcode ret, down 1
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+input_event_key_qcode con 0, key qcode w, down 1
+input_event_key_qcode con 0, key qcode w, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode b, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode b, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode equal, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode equal, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode equal, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode equal, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 0, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 0, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 6, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 6, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 1, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 1, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 4, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 4, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 2, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 4, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 4, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 0, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 0, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 4, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 4, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 9, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode 9, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode z, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode z, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode q, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode q, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode esc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode esc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode dot, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode dot, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode b, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode b, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode k, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode k, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode f, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode o, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode esc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode esc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode dot, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode dot, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode slash, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode y, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode x, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode u, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode h, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode r, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode minus, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode w, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode d, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode p, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode t, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode a, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode c, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode e, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode down, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode down, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode spc, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode meta_l, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode m, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode shift, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode s, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode i, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode n, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode g, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode ret, down 0
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode esc, down 1
+hid_kbd_queue_empty queue empty
+input_event_key_qcode con 0, key qcode esc, down 0
+hid_kbd_queue_empty queue empty

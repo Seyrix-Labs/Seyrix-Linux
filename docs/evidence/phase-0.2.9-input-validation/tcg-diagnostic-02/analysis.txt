@@ -1,0 +1,9 @@
+QMP=636 evdev=634 libinput=634 Wayland=323
+QMP/evdev differences (including pre-monitor input): [('delete', 0, 2, 0, 0)]
+evdev/libinput identical: True
+Wayland events without matching libinput timestamp: 0
+Invalid evdev states: 0, keys held at end: []
+Wayland focus events: {'enter': 9, 'leave': 7, 'modifiers': 25}
+Wayland modifier masks (depressed, latched, locked, group): {('0', '0', '0', '0'): 16, ('64', '0', '0', '0'): 5, ('1', '0', '0', '0'): 4}
+QEMU HID queue-full events: 0
+Wayland receives only unconsumed keys for focused clients.

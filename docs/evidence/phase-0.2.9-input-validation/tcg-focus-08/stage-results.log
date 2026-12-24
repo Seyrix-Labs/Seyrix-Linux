@@ -1,0 +1,320 @@
+STAGE_BEGIN name={install two unprivileged temporary XDG launcher entries} utc=2026-12-24T23:33:48Z timeout_s=20
+STAGE_RESULT name={install two unprivileged temporary XDG launcher entries} result=PASS duration_ms=140
+STAGE_BEGIN name={prepare explicit floating rule for the Phase 2C state-cycle probe} utc=2026-12-24T23:33:48Z timeout_s=20
+STAGE_BEGIN name={record current QEMU test identity} utc=2026-12-24T23:34:28Z timeout_s=10
+STAGE_RESULT name={record current QEMU test identity} result=PASS duration_ms=41
+STAGE_BEGIN name={recover from a shell executable startup failure during restart} utc=2026-12-24T23:34:30Z timeout_s=30
+STAGE_RESULT name={close the initial terminal to expose the desktop surface} result=PASS duration_ms=595
+STAGE_BEGIN name={read active output dimensions for pointer interaction} utc=2026-12-24T23:34:48Z timeout_s=10
+STAGE_RESULT name={read active output dimensions for pointer interaction} result=PASS duration_ms=104
+STAGE_BEGIN name={record Manual overlay baseline before desktop click} utc=2026-12-24T23:34:49Z timeout_s=10
+STAGE_BEGIN name={open the installed Manual.txt from the desktop item} utc=2026-12-24T23:34:49Z timeout_s=15
+STAGE_RESULT name={open the installed Manual.txt from the desktop item} result=PASS duration_ms=92
+STAGE_RESULT name={record keyboard enter count before opening the terminal} result=PASS duration_ms=86
+STAGE_BEGIN name={wait for client keyboard enter before terminal typing} utc=2026-12-24T23:34:51Z timeout_s=15
+STAGE_RESULT name={wait for client keyboard enter before terminal typing} result=PASS duration_ms=421
+STAGE_BEGIN name={mark the first terminal's private working directory} utc=2026-12-24T23:35:09Z timeout_s=15
+STAGE_BEGIN name={clear background-input marker before pointer test} utc=2026-12-24T23:35:09Z timeout_s=10
+STAGE_RESULT name={clear background-input marker before pointer test} result=PASS duration_ms=115
+STAGE_BEGIN name={click exposed wallpaper beside the tiled window without losing its keyboard focus} utc=2026-12-24T23:35:19Z timeout_s=20
+STAGE_RESULT name={click exposed wallpaper beside the tiled window without losing its keyboard focus} result=PASS duration_ms=91
+STAGE_BEGIN name={record mapped-window baseline before valid launcher execution} utc=2026-12-24T23:35:19Z timeout_s=10
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:35:19Z timeout_s=10
+STAGE_RESULT name={record sequence launcher baseline} result=PASS duration_ms=158
+STAGE_BEGIN name={wait for sequence launcher mapping} utc=2026-12-24T23:35:19Z timeout_s=15
+STAGE_RESULT name={wait for sequence launcher mapping} result=PASS duration_ms=1300
+STAGE_BEGIN name={wait for the launcher surface and keyboard focus before search input} utc=2026-12-24T23:35:21Z timeout_s=15
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:35:21Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=114
+STAGE_BEGIN name={clear terminal focus identity before input check} utc=2026-12-24T23:35:23Z timeout_s=10
+STAGE_RESULT name={clear terminal focus identity before input check} result=PASS duration_ms=71
+STAGE_BEGIN name={read terminal identity after Escape dismisses the launcher} utc=2026-12-24T23:35:33Z timeout_s=15
+STAGE_RESULT name={read terminal identity after Escape dismisses the launcher} result=PASS duration_ms=49
+STAGE_BEGIN name={record launcher map count before search input} utc=2026-12-24T23:35:34Z timeout_s=10
+STAGE_RESULT name={record launcher map count before search input} result=PASS duration_ms=86
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:35:34Z timeout_s=10
+STAGE_RESULT name={record sequence launcher baseline} result=PASS duration_ms=157
+STAGE_RESULT name={wait for sequence launcher mapping} result=PASS duration_ms=1217
+STAGE_BEGIN name={wait for the remapped launcher surface before search input} utc=2026-12-24T23:35:35Z timeout_s=15
+STAGE_BEGIN name={search and launch a valid XDG desktop entry with keyboard navigation} utc=2026-12-24T23:35:41Z timeout_s=30
+STAGE_BEGIN name={clear foreground identity marker after launcher app launch} utc=2026-12-24T23:35:45Z timeout_s=10
+STAGE_RESULT name={clear foreground identity marker after launcher app launch} result=PASS duration_ms=127
+STAGE_BEGIN name={read the focused terminal after launcher execution} utc=2026-12-24T23:35:52Z timeout_s=10
+STAGE_RESULT name={read the focused terminal after launcher execution} result=PASS duration_ms=123
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:35:52Z timeout_s=10
+STAGE_RESULT name={wait for sequence launcher mapping} result=PASS duration_ms=1496
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:35:59Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=40
+STAGE_BEGIN name={reject a launcher entry whose TryExec target is missing} utc=2026-12-24T23:35:59Z timeout_s=20
+STAGE_RESULT name={reject a launcher entry whose TryExec target is missing} result=PASS duration_ms=482
+STAGE_BEGIN name={record switcher surface baseline before MRU keyboard test} utc=2026-12-24T23:36:01Z timeout_s=10
+STAGE_RESULT name={record switcher surface baseline before MRU keyboard test} result=PASS duration_ms=46
+STAGE_BEGIN name={clear switcher target identity before keyboard test} utc=2026-12-24T23:36:01Z timeout_s=10
+STAGE_RESULT name={clear switcher target identity before keyboard test} result=PASS duration_ms=40
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:36:01Z timeout_s=10
+STAGE_BEGIN name={wait for sequence switcher mapping} utc=2026-12-24T23:36:01Z timeout_s=15
+STAGE_RESULT name={wait for sequence switcher mapping} result=PASS duration_ms=766
+STAGE_BEGIN name={wait for switcher mapping before navigating} utc=2026-12-24T23:36:02Z timeout_s=15
+STAGE_RESULT name={wait for switcher mapping before navigating} result=PASS duration_ms=208
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:36:03Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=59
+STAGE_BEGIN name={navigate with an arrow key and activate the previously focused terminal} utc=2026-12-24T23:36:12Z timeout_s=20
+STAGE_BEGIN name={record second switcher surface baseline} utc=2026-12-24T23:36:12Z timeout_s=10
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:36:12Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:36:13Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=83
+STAGE_BEGIN name={verify Super+Tab's default MRU selection activates the other window} utc=2026-12-24T23:36:24Z timeout_s=20
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:36:24Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:36:26Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=96
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:36:26Z timeout_s=15
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:36:27Z timeout_s=10
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:36:30Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=40
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:36:30Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=67
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:36:32Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=108
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:36:33Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=109
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:36:36Z timeout_s=30
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:36:36Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=66
+STAGE_RESULT name={wait for sequence switcher mapping} result=PASS duration_ms=1449
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:36:38Z timeout_s=10
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:36:39Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=105
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:36:42Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=44
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:36:42Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:36:43Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=131
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:36:43Z timeout_s=15
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:36:45Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=128
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:36:48Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=39
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:36:48Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=63
+STAGE_BEGIN name={wait for sequence switcher mapping} utc=2026-12-24T23:36:48Z timeout_s=15
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:36:49Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=117
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:36:51Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=111
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:36:53Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=84
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:36:53Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=188
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:36:55Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=126
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:36:56Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=125
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:36:59Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=91
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:36:59Z timeout_s=10
+STAGE_BEGIN name={wait for sequence launcher mapping} utc=2026-12-24T23:36:59Z timeout_s=15
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:00Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=118
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:02Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=119
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:05Z timeout_s=30
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:37:05Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:06Z timeout_s=10
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:07Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=134
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:10Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=40
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:37:10Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=106
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:12Z timeout_s=10
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:13Z timeout_s=10
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:16Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=37
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:37:16Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:18Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=83
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:19Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=124
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:23Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=47
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:37:23Z timeout_s=10
+STAGE_RESULT name={wait for sequence switcher mapping} result=PASS duration_ms=1648
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:24Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=56
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:37:24Z timeout_s=15
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1162
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:26Z timeout_s=10
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:29Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=47
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:37:29Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=119
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:30Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=121
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:31Z timeout_s=10
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:35Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=45
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:37:35Z timeout_s=10
+STAGE_RESULT name={record sequence launcher baseline} result=PASS duration_ms=104
+STAGE_RESULT name={wait for sequence launcher mapping} result=PASS duration_ms=1016
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:36Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=136
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:37Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=125
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:41Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=90
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:37:41Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=180
+STAGE_RESULT name={wait for sequence switcher mapping} result=PASS duration_ms=1192
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:42Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=110
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1351
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:43Z timeout_s=10
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:47Z timeout_s=30
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:37:47Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=171
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:48Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=130
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:49Z timeout_s=10
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:52Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=76
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:37:52Z timeout_s=10
+STAGE_RESULT name={record sequence launcher baseline} result=PASS duration_ms=82
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:53Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=98
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:37:54Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=113
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:37:58Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=92
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:37:58Z timeout_s=10
+STAGE_BEGIN name={wait for sequence switcher mapping} utc=2026-12-24T23:37:58Z timeout_s=15
+STAGE_RESULT name={wait for sequence switcher mapping} result=PASS duration_ms=852
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:37:59Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=42
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:01Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=114
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:04Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=77
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:38:04Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=166
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:05Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=44
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1176
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:06Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=110
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:09Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=40
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:38:09Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:11Z timeout_s=10
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1345
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:12Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=66
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:15Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=88
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:38:15Z timeout_s=10
+STAGE_BEGIN name={wait for sequence switcher mapping} utc=2026-12-24T23:38:15Z timeout_s=15
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:16Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=119
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:38:16Z timeout_s=15
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1146
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:17Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=127
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:21Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=47
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:38:21Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:22Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=106
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:24Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=131
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:27Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=42
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:38:27Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:29Z timeout_s=10
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:30Z timeout_s=10
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:34Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=99
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:38:34Z timeout_s=10
+STAGE_RESULT name={wait for sequence switcher mapping} result=PASS duration_ms=1001
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:35Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=102
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1213
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:37Z timeout_s=10
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:40Z timeout_s=30
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:38:40Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=158
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:42Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=123
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1108
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:43Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=135
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:46Z timeout_s=30
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:38:46Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:48Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=113
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:38:48Z timeout_s=15
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1042
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:49Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=47
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:53Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=37
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:38:53Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=85
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:38:54Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=115
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:38:54Z timeout_s=15
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:38:55Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=86
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:38:59Z timeout_s=30
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:38:59Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=80
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:39:00Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=129
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:39:01Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=109
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:39:05Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=73
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:39:05Z timeout_s=10
+STAGE_RESULT name={record sequence launcher baseline} result=PASS duration_ms=167
+STAGE_RESULT name={wait for sequence launcher mapping} result=PASS duration_ms=1638
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:39:07Z timeout_s=10
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:39:07Z timeout_s=15
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=1293
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:39:08Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=116
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:39:11Z timeout_s=30
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:39:11Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=79
+STAGE_BEGIN name={wait for sequence switcher mapping} utc=2026-12-24T23:39:11Z timeout_s=15
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:39:12Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=122
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:39:14Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=93
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:39:17Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=93
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:39:17Z timeout_s=10
+STAGE_RESULT name={record sequence switcher baseline} result=PASS duration_ms=151
+STAGE_RESULT name={wait for sequence switcher mapping} result=PASS duration_ms=1259
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:39:19Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=48
+STAGE_BEGIN name={reset sequence terminal identity} utc=2026-12-24T23:39:20Z timeout_s=10
+STAGE_RESULT name={reset sequence terminal identity} result=PASS duration_ms=132
+STAGE_BEGIN name={verify sequence terminal identity} utc=2026-12-24T23:39:24Z timeout_s=30
+STAGE_RESULT name={verify sequence terminal identity} result=PASS duration_ms=62
+STAGE_RESULT name={remove the launcher test window without stale process state} result=PASS duration_ms=738
+STAGE_BEGIN name={record single-window switcher baseline after window destruction} utc=2026-12-24T23:39:25Z timeout_s=10
+STAGE_BEGIN name={record sequence switcher baseline} utc=2026-12-24T23:39:25Z timeout_s=10
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:39:27Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=61
+STAGE_BEGIN name={show the surviving window after the other switcher entry is destroyed} utc=2026-12-24T23:39:42Z timeout_s=20
+STAGE_RESULT name={show the surviving window after the other switcher entry is destroyed} result=PASS duration_ms=312
+STAGE_BEGIN name={record launcher surface baseline before crash-recovery test} utc=2026-12-24T23:39:42Z timeout_s=10
+STAGE_BEGIN name={record sequence launcher baseline} utc=2026-12-24T23:39:42Z timeout_s=10
+STAGE_BEGIN name={confirm launcher surface is open before killing the shell} utc=2026-12-24T23:39:44Z timeout_s=10
+STAGE_RESULT name={confirm launcher surface is open before killing the shell} result=PASS duration_ms=171
+STAGE_BEGIN name={record client keyboard enter baseline} utc=2026-12-24T23:39:44Z timeout_s=10
+STAGE_RESULT name={record client keyboard enter baseline} result=PASS duration_ms=94
+STAGE_BEGIN name={restart the shell after a SIGKILL while an overlay is open} utc=2026-12-24T23:39:44Z timeout_s=20
+STAGE_BEGIN name={wait for client keyboard enter} utc=2026-12-24T23:39:46Z timeout_s=15
+STAGE_RESULT name={wait for client keyboard enter} result=PASS duration_ms=99
+STAGE_BEGIN name={clear crash focus identity} utc=2026-12-24T23:39:46Z timeout_s=10
+STAGE_BEGIN name={restore terminal input focus after shell crash with launcher visible} utc=2026-12-24T23:39:58Z timeout_s=20
+STAGE_BEGIN name={restore one terminal before existing compositor regression checks} utc=2026-12-24T23:39:59Z timeout_s=15

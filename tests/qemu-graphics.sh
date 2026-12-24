@@ -62,10 +62,6 @@ if [[ -n "$renderer_request" && "$renderer_request" != pixman && "$renderer_requ
   echo "SEYRIX_QEMU_RENDERER must be pixman or gles2 when set." >&2
   exit 2
 fi
-if ! "$qemu_bin" -display help 2>&1 | grep -q '^gtk$'; then
-  echo "QEMU GTK display backend is missing. Install qemu-ui-gtk." >&2
-  exit 2
-fi
 if ! "$qemu_bin" -device help 2>&1 | grep -q 'virtio-vga'; then
   echo "QEMU virtio-vga device is missing. Install qemu-hw-display-virtio-vga." >&2
   exit 2
@@ -222,11 +218,16 @@ qemu_args+=(
   -device usb-tablet,display=seyrix-display
   -netdev user,id=net0
   -device virtio-net-pci,netdev=net0
-  -display gtk,gl=off,show-cursor=on
+  -display none
   -serial stdio
   -qmp "tcp:127.0.0.1:${monitor_port},server=on,wait=off"
   -no-reboot
 )
+if [[ "${SEYRIX_QEMU_INPUT_TRACE:-0}" == 1 ]]; then
+  cc -Wall -Wextra -Werror "$script_dir/qemu-libinput-trace.c" -o "$run_dir/seyrix-libinput-trace" $(pkg-config --cflags --libs libinput)
+  qemu_args+=(-D "$run_dir/qemu-input.trace" -trace 'enable=input_event_key_qcode'
+    -trace 'enable=hid_kbd_*')
+fi
 
 {
   printf '%q' "$qemu_bin"
@@ -240,11 +241,10 @@ qemu_args+=(
   printf 'ISO bytes: %s\n' "$(stat --printf='%s' "$iso_path")"
   printf 'Host kernel: %s\n' "$(uname -r)"
   printf 'QEMU package: %s\n' "$(pacman -Q qemu-system-x86)"
-  printf 'QEMU GTK package: %s\n' "$(pacman -Q qemu-ui-gtk)"
   printf 'QEMU virtio GPU package: %s\n' "$(pacman -Q qemu-hw-display-virtio-gpu)"
   printf 'QEMU virtio VGA package: %s\n' "$(pacman -Q qemu-hw-display-virtio-vga)"
   printf 'OVMF package: %s\n' "$(pacman -Q edk2-ovmf)"
-  printf 'Display: GTK on %s; guest virtio-vga 2D; QEMU %s\n' "${DISPLAY:-no display}" "$qemu_accel"
+  printf 'Display: headless; guest virtio-vga 2D; QEMU %s\n' "$qemu_accel"
   printf 'RAM: 4 GiB; vCPUs: %s; machine: q35 (i8042 disabled); firmware: OVMF UEFI\n' "$smp_count"
   printf 'TCG thread mode: %s\n' "$tcg_thread_display"
   printf 'Expect timeout seconds: %s\n' "$([[ "$qemu_accel" == tcg ]] && echo 1800 || echo 360)"

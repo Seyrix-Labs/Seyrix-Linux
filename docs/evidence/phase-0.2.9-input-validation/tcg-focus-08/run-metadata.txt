@@ -1,0 +1,29 @@
+Run started UTC: 2026-12-24T23:32:24+00:00
+ISO: /home/quake/.codex/worktrees/phase-0.2.2-logind-recovery/recovery-artifacts/inputs/patched-iso-04/seyrix-phase2d2-2026.12.16-x86_64.iso
+ISO SHA-256: bf36ab042d77ec185267d067091f32b6c745108b131b5eaa6494188743802d08
+ISO bytes: 1071677440
+Host kernel: 7.3.9-arch1-1
+QEMU package: qemu-system-x86 11.1.4-1
+QEMU virtio GPU package: qemu-hw-display-virtio-gpu 11.1.4-1
+QEMU virtio VGA package: qemu-hw-display-virtio-vga 11.1.4-1
+OVMF package: edk2-ovmf 202611-1
+Display: headless; guest virtio-vga 2D; QEMU tcg
+RAM: 4 GiB; vCPUs: 2; machine: q35 (i8042 disabled); firmware: OVMF UEFI
+TCG thread mode: default
+Expect timeout seconds: 1800
+Input: USB keyboard and USB tablet; PS/2 controller disabled
+QMP keyboard route: seyrix-display (USB keyboard)
+Storage: read-only ISO only; no physical disk passthrough
+QMP monitor: localhost TCP port 46578
+Compositor stress: 0
+AddressSanitizer/UBSan: 0
+Compositor renderer request: automatic
+Focused input workflow: 1
+QEMU run ID: 20261224T233224Z
+QEMU lock file: /tmp/seyrix-qemu-acceptance.lock
+QEMU lock timeout seconds: 30
+QEMU lock token: 20261224T233224Z-187781-7256
+Run started UTC: 2026-12-24T23:32:24+00:00
+Run finished UTC: 2026-12-24T23:40:05+00:00
+Run exit status: 0
+Expect PID: 187896

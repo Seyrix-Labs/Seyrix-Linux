@@ -104,6 +104,100 @@ Full TCG run `phase-0.2.8-tcg-full-02` passed logind recovery and the early term
 
 Complete per-run logs, serial captures, QEMU commands, screenshots, checksums, metadata, and cleanup records are retained under `recovery-artifacts/runs/phase-0.2.8-tcg-focus-28/` through `-35/`, `phase-0.2.8-kvm-focus-02/` through `-04/`, and `phase-0.2.8-tcg-full-01/` through `-03/`. Runtime source and the ISO were not changed. EGL, ThreadSanitizer, and Settings recovery were **NOT INVESTIGATED**.
 
+### Phase 0.2.9 deterministic input validation
+
+Baseline `3ff8dbdd40a4a914b836170774ab13fafa00868f`, branch
+`codex/phase-0.2.9-input-validation`. The accepted patched ISO was reused
+with SHA-256 `bf36ab042d77ec185267d067091f32b6c745108b131b5eaa6494188743802d08`.
+All runs use headless QEMU with a read-only ISO and private firmware variables.
+
+#### Investigation
+
+TCG focus 32–34 passed, focus 35 failed the launcher Escape identity check,
+KVM focus 03 passed its focus checks but did not establish shutdown, and
+KVM focus 04 passed. Full TCG 03 failed switcher navigation, launcher reopen
+and crash focus, then later unrelated checks. The old QMP acknowledgements
+had median 1 ms and maxima of 3–7 ms across these runs. They establish QEMU
+acceptance only. The old runs contain no evdev, libinput or Wayland key trace.
+
+Focus 35's screenshot was taken immediately after injection and showed a
+partial command. Its identity file remained absent after the check's timeout.
+The screenshot alone cannot locate the missing input. Full 03's switcher
+and crash checks read state immediately after injection, before command
+execution or launcher mapping was observed. These checks share a harness
+ordering problem. The exact event lost in focus 35 remains unknown.
+
+The new traced TCG diagnostic 02 recorded 636 QMP transitions, 634 evdev
+transitions and 634 identical libinput transitions. The first QMP Enter
+preceded the guest monitor. All 323 observed Wayland client key events matched
+libinput key, state and millisecond timestamp. No QEMU HID queue-full event
+was recorded. Shortcut keys and keys sent to the console need not reach a
+Wayland client. The trace also showed two tiled terminals side by side,
+exposing the incorrect second-title pixel location in the harness.
+
+Run `python3 tests/analyze-qemu-input-trace.py <run-directory>` to compare
+the retained `phase-0.2.9-tcg-diagnostic-02` records. The diagnostic itself
+failed the old second-title readiness check and separately reached clean
+shutdown. Its evidence is under `recovery-artifacts/runs/`.
+
+The traced KVM diagnostic 05 recorded 1,096 QMP transitions, 1,094 evdev
+transitions and 1,094 identical libinput transitions. All 772 observed
+Wayland key events matched libinput timestamps. Both traces had balanced
+modifier and key transitions and zero HID queue-full events. KVM recorded
+19 keyboard enters, 15 leaves and 55 modifier notifications. TCG recorded
+9 enters, 7 leaves and 25 modifier notifications. The workloads differ, so
+these counts do not measure relative speed. Trace copies and analysis are in
+`docs/evidence/phase-0.2.9-input-validation/`.
+
+An evdev-only TCG experiment still produced a truncated terminal command
+after all injected transitions were acknowledged. A later run showed text
+reaching a terminal before launcher keyboard focus was established.
+The harness now observes client key delivery and waits for keyboard enter
+and surface mapping before typing into overlays. No USB queue overflow or
+production compositor defect was demonstrated.
+
+#### Corrections
+
+The shared Phase 2D.2 input helper now waits for guest evdev transitions.
+Text injection also waits for the focused Wayland client's key events, including
+releases and modifiers. The first text event resynchronizes past pending
+shortcut events. Terminal identity files remain the execution and focus
+assertion. The second-terminal check no longer assumes a vertical layout.
+Switcher and crash checks wait for their observable results. The focused
+workflow exercises ten consecutive launcher and switcher sequences in one
+guest session, with a missing-event control and the existing wrong-surface
+control. Full-workflow dock checks remain in the full workflow.
+
+Focused TCG 06 passed nine sequences before the tenth failed. Its screenshot
+showed `ppwd > /tmp/s` and Bash reported `ppwd: command not found`. The client
+advertised a 600 ms repeat delay. The harness waited for the down acknowledgement
+before sending the release, and the failing P key's client debug timestamps
+were 618 ms apart. This demonstrated a harness-induced key-repeat window.
+The helper now sends each text press/release pair before waiting for both
+evdev and client acknowledgements. Modifier transitions remain checked.
+
+The guest debug stream and acknowledgement monitors are test instrumentation.
+Seat behavior is inferred from client enter/leave and modifier events; no
+compositor-internal instrumentation or USB bus capture was performed. No
+production compositor or ISO changes were made.
+
+#### Validation results
+
+| Check | Result |
+|---|---|
+| Focused TCG 08 | **PASS** — ten consecutive sequences in one boot, launcher Escape, switcher transitions, terminal working-directory identity, modifier checks and both negative controls. |
+| Focused KVM 06 | **PASS** — focused launcher, switcher, crash-focus and identity regression checks. |
+| Guest shutdown | **PASS** — both final runs observed guest poweroff and the owned QEMU process exited. |
+| Full TCG acceptance | **NOT RUN** — outside the focused acceptance scope. |
+
+Final transcripts, stage results, commands and process states are in
+`docs/evidence/phase-0.2.9-input-validation/{tcg-focus-08,kvm-focus-06}/`.
+The failed run 06 screenshot is a scaled copy of the captured PPM, with its
+failure excerpt in `tcg-focus-06/`. Original run artifacts remain under
+`recovery-artifacts/runs/`, including aborted attempts. The final TCG run
+covers ten sequences within one boot and does not establish ten cold boots.
+Phase 0.2 remains open.
+
 ## Phase 0.2 historical acceptance
 
 ## 1. Executive summary
