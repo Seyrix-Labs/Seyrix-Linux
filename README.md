@@ -35,13 +35,20 @@ Experimental native applications and services remain on the Settings and stabili
 Use an Arch Linux development environment with a C compiler, Meson, Ninja, pkg-config, Wayland scanner, wlroots 0.20, Wayland and wlr protocol data, xkbcommon, and the shell's GLib/GIO, Cairo, Pango, and GDK-Pixbuf development libraries. From the repository root, use `dev.py`; its build output stays under ignored `.dev/`.
 
 ```sh
-(
 python3 dev.py check
 python3 dev.py build
 python3 dev.py test
+python3 dev.py clean
 ```
 
-`python3 dev.py` performs those steps and launches the shell; run it in an intended Wayland session. `python3 dev.py run` launches the shell, and `python3 dev.py clean` removes only `.dev/`. The protocol probe participates in integration checks and defines no standalone Meson tests. The compositor and shell suites cover geometry, window policy, IPC, shell state and configuration, the application catalog, UI rendering, and session lock lifecycle.
+`python3 dev.py run` and the default `python3 dev.py` workflow require explicit display authorization and a selected private Wayland socket. Start a separate Wayland session first, with its socket inside a current-user-only directory (mode `0700`) outside the active host session's `$XDG_RUNTIME_DIR`, then pass its absolute socket path:
+
+```sh
+python3 dev.py run --authorize-display --wayland-socket /path/to/private-runtime/wayland-dev
+python3 dev.py --authorize-display --wayland-socket /path/to/private-runtime/wayland-dev
+```
+
+The tool rejects missing, invalid, symlink-traversing, or active-session targets before launching. Do not use the host session socket. `python3 dev.py clean` removes only the owned component directories `.dev/build/compositor`, `.dev/build/shell`, and `.dev/build/protocol-probe`; it preserves `.dev/`, `.dev/local-tools/`, evidence, and other build-directory files. The protocol probe participates in integration checks and defines no standalone Meson tests. The compositor and shell suites cover geometry, window policy, IPC, shell state and configuration, the application catalog, UI rendering, and session lock lifecycle.
 
 Use a disposable, privileged Arch builder for a development ISO.
 

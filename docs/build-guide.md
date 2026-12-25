@@ -78,13 +78,25 @@ is kept under ignored `.dev/`:
 python3 dev.py check
 python3 dev.py build
 python3 dev.py test
-python3 dev.py run
 python3 dev.py clean
 ```
 
-Running `python3 dev.py` performs check, build, test, and shell launch in that
-order. Launch commands require an intended Wayland session. ISO builds remain
-separate because they prepare Archiso images and retain build evidence.
+Run the shell only after starting a separate Wayland session with its socket in
+a current-user-only directory (mode `0700`) outside the active host session's
+`$XDG_RUNTIME_DIR`. Authorize the launch and select that socket explicitly:
+
+```sh
+python3 dev.py run --authorize-display --wayland-socket /path/to/private-runtime/wayland-dev
+python3 dev.py --authorize-display --wayland-socket /path/to/private-runtime/wayland-dev
+```
+
+The second command performs check, build, test, and shell launch in that order.
+Both forms reject missing, invalid, symlink-traversing, or active-session
+targets before launching. `python3 dev.py clean` removes only the owned
+`.dev/build/compositor`, `.dev/build/shell`, and
+`.dev/build/protocol-probe` directories. It preserves `.dev/`, local tools,
+evidence, and unrelated files. ISO builds remain separate because they prepare
+Archiso images and retain build evidence.
 
 The Phase 2D.2 profile builds the compositor against wlroots 0.20, then builds
 the Wayland shell client and installs its read-only `Manual.txt` resource. The
