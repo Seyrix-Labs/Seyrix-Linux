@@ -38,6 +38,11 @@ tcg_thread_display="${tcg_thread:-default}"
 if [[ "$qemu_accel" == kvm ]]; then
   tcg_thread_display="not applicable"
 fi
+panel_only="${SEYRIX_QEMU_PANEL_ONLY:-0}"
+if [[ "$panel_only" == 1 && "$workflow" != phase2d2 ]]; then
+  echo "SEYRIX_QEMU_PANEL_ONLY requires SEYRIX_QEMU_WORKFLOW=phase2d2." >&2
+  exit 2
+fi
 if [[ "$workflow" != phase2a && "$workflow" != phase2b && "$workflow" != phase2c && "$workflow" != phase2d2 ]]; then
   echo "Unsupported QEMU workflow: $workflow" >&2
   exit 2
