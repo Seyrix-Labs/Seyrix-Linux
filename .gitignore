@@ -1,8 +1,10 @@
 # Build output
-/build/
 /out/
 /dist/
 /target/
+/build/out/
+/build/work/
+/build/cache/
 *.o
 *.a
 *.so
@@ -53,3 +55,8 @@ desktop.ini
 .pytest_cache/
 __pycache__/
 *.py[cod]
+/.build/
+/builddir/
+/compile_commands.json
+*.pem
+*.key

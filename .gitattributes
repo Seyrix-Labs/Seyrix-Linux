@@ -1,0 +1,19 @@
+*.sh text eol=lf
+*.exp text eol=lf
+config/archiso/** text eol=lf
+config/compositor-overlay/airootfs/usr/local/bin/start-seyrix text eol=lf
+config/graphics-overlay/airootfs/usr/local/bin/start-wayland text eol=lf
+docs/evidence/phase2d2-local-stage1/** -text
+
+# Keep the production language breakdown focused on runtime implementation.
+build/** linguist-detectable=false
+tests/** linguist-detectable=false
+dev.py linguist-detectable=false
+config/archiso/** linguist-detectable=false
+config/graphics-overlay/** linguist-detectable=false
+
+# Documentation and retained run outputs are not implementation source.
+*.md linguist-documentation=true
+docs/** linguist-documentation=true
+docs/evidence/** linguist-documentation=true linguist-generated=true
+docs/phase2a-package-metadata/** linguist-documentation=true linguist-generated=true

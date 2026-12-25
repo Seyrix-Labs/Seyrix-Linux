@@ -1,0 +1,24 @@
+#!/usr/bin/expect -f
+
+set source_path [file join [file dirname [file normalize [info script]]] qemu-graphics.exp]
+set source_file [open $source_path r]
+set source [read $source_file]
+close $source_file
+if {![regexp {set output_size_result \[run_serial_capture \$output_size_command \{([^\}]+)\}} $source -> pattern]} {
+    puts stderr "Could not find the output-size capture pattern"
+    exit 1
+}
+
+spawn -noecho sh -c {printf 'PHASE2D2_OUTPUT_SIZE=950x10'; sleep 0.2; printf '97\r\n'}
+set timeout 5
+expect {
+    -re $pattern {
+        if {$expect_out(1,string) ne "950" || $expect_out(2,string) ne "1097"} {
+            puts stderr "Captured incomplete output dimensions"
+            exit 1
+        }
+    }
+    timeout {puts stderr "Timed out capturing output dimensions"; exit 1}
+    eof {puts stderr "Output ended before dimensions were captured"; exit 1}
+}
+puts "Split output-size capture passed"
