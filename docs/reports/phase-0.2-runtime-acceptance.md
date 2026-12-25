@@ -347,3 +347,27 @@ The first KVM attempt exposed and fixed Tcl capture-list handling in the new run
 | Focused TCG cold boot 6, one vCPU | **PASS** | Same acceptance checks as cold boot 5, zero failed stages, and clean guest shutdown. `/var/tmp/seyrix-phase-0.2.11-panel-runtime/tcg-cold-boot-06/` |
 
 TCG cold boots 5 and 6 are independent and consecutive final-geometry acceptance runs. They reached serial login in 112,332 ms and 101,071 ms, with graphical readiness at 177,893 ms and 161,978 ms. One-vCPU TCG was used to limit contention with the active Orbit workload. The focused result establishes the panel path under this configuration only. It does not establish full TCG suite acceptance or replace the outstanding full-workflow result from Phase 0.2.10.
+
+### Phase 0.2.12 full TCG acceptance and KVM regression — INCOMPLETE
+
+**Verdict: INCOMPLETE.** The existing full `phase2d2` workflow was run once under TCG and once under KVM. Both runs exited with failure status. The mandatory two-run TCG cold-boot gate was not met, so a second full TCG run was **NOT RUN**. EGL lifecycle investigation remains **NOT RUN**.
+
+#### Result propagation and inputs
+
+The existing ISO was reused read-only without a rebuild. Its size is 1,071,677,440 bytes and its SHA-256 is `bf36ab042d77ec185267d067091f32b6c745108b131b5eaa6494188743802d08`. Runtime metadata records QEMU 11.1.4-1 and OVMF 202611-1. TCG used q35, `qemu64`, one vCPU, 4 GiB RAM, headless virtio-vga 2D, a USB keyboard and tablet, and the read-only ISO. KVM used q35, the host CPU, two vCPUs and the same memory, display, input, firmware and storage configuration. Both runs were wrapped with Orbit's existing thermal guard. The host's active Orbit Mesa ThreadSanitizer build had exited before the runtime runs began. The recorded thermal peaks were 49.125°C for TCG and 44.000°C for KVM.
+
+An intentional propagation control exposed that the shell runner trusted a zero process exit status even when its transcript contained a mandatory `STAGE_RESULT ... result=FAIL`. Before the change, the control wrote `Run result: PASS`. The Phase 0.2.12 runner now rejects a process-level PASS when a mandatory stage is failed or incomplete, when started and completed stage names do not match, when the aggregate acceptance-failure count is nonzero, or when passing-stage or clean-shutdown evidence is missing. Controls confirmed that an injected failure returns status 1 and is recorded as FAIL, missing or unmatched stage evidence returns status 1 and is recorded as INCOMPLETE, missing shutdown evidence returns status 1 and is recorded as INCOMPLETE, and a passing stage with clean shutdown remains PASS.
+
+The KVM failure transcript also showed stage markers concatenated with serial output. The prior anchored extraction omitted its failing resize result from the derived `stage-results.log`. Extraction now retains embedded stage markers. Reconciled files record every stage entry and result. Original derived files were retained as `stage-results.log.before-phase-0.2.12-audit`. Raw transcripts and screenshots were not changed. The synthetic failure control also placed the failure marker after `RESIZE_ASSERTION_FAILED` on the same line. The runner rejected the false PASS and retained the result.
+
+#### Full workflow results
+
+| Run | Result | Mandatory stage accounting | Shutdown and cleanup |
+|---|---|---|---|
+| Full TCG cold boot 01 | **FAIL** | 39 started, 39 results, 36 PASS, 3 FAIL, 0 INCOMPLETE. The first failed stage was `mark the first terminal's private working directory`. The expected `/tmp/seyrix-first-terminal-cwd` identity file was missing after the harness sent `cd /tmp/seyrix-first` and redirected `pwd` to the identity file. Later failures included background-focus verification and dock workspace selection. The last input check reported `WAYLAND_ACK_MISSING expected=25 1`. It ended after the first 39 stages shared with KVM, leaving 145 later stages not reached. | Guest clean shutdown was not recorded. The owned QEMU process exited during harness cleanup. The corrected panel indicator and transition stages were not reached. |
+| Full TCG cold boot 02 | **NOT RUN** | The first full TCG run failed, so the requested second independent cold boot was not attempted. | Not applicable. |
+| Full KVM regression | **FAIL** | 184 started, 184 results, 183 PASS, 1 FAIL, 0 INCOMPLETE. The corrected panel check passed the initial workspace indicator and all ten transitions across workspaces 1–4. | `CLEAN_SHUTDOWN=passed` was recorded. The owned QEMU process exited. |
+
+The KVM failure was `committed geometry and constraints for xdg resize bottom-right normal`. The compositor recorded a resize from 440×320 to 500×380 and a committed 500×380 surface at `(420,201)`. The helper then emitted `RESIZE_ANCHOR_ASSERTION_FAILED` with an incomplete initial/expected anchor value. The failure stage and supporting compositor evidence are preserved in the test log. No resize assertion was weakened.
+
+The TCG run reported serial login at 100,011 ms and graphical readiness at 162,223 ms before the first failed identity check. Both failed run directories, launcher logs, host snapshots, process states, stage reconciliation and the failure summary are under `/var/tmp/seyrix-phase-0.2.12-acceptance-20261225T020130Z/`. Screenshot manifests for both runs passed verification. No production source or ISO content changed. Phase 0.2.12 acceptance remains open because the TCG run failed, the independent second TCG run was not run, and the KVM regression contained one failed mandatory stage.

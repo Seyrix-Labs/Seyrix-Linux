@@ -115,6 +115,29 @@ expect_is_owned() {
 finish_graphics_run() {
   local status=$?
   trap - EXIT
+  if [[ "$workflow" == phase2d2 ]] && (( status == 0 )); then
+    local guard_result="" stage_begins stage_results
+    stage_begins=$(grep -aoE 'STAGE_BEGIN name=\{[^}]*\}' "$run_dir/test.log" | sort || true)
+    stage_results=$(grep -aoE 'STAGE_RESULT name=\{[^}]*\} result=(PASS|FAIL|INCOMPLETE)' "$run_dir/test.log" \
+      | sed -E 's/^STAGE_RESULT name=/STAGE_BEGIN name=/; s/ result=(PASS|FAIL|INCOMPLETE)$//' | sort || true)
+    if [[ ! -s "$run_dir/test.log" ]] || \
+        [[ -z "$stage_begins" || "$stage_begins" != "$stage_results" ]] || \
+        grep -Eq 'STAGE_RESULT .*result=INCOMPLETE([[:space:]]|$)' "$run_dir/test.log"; then
+      guard_result="INCOMPLETE reason=mandatory-stage-evidence-incomplete"
+    elif grep -Eq 'STAGE_RESULT .*result=FAIL([[:space:]]|$)' "$run_dir/test.log"; then
+      guard_result="FAIL reason=mandatory-stage-failed"
+    elif grep -Eq 'ACCEPTANCE_FAILURES=[1-9][0-9]*' "$run_dir/test.log"; then
+      guard_result="FAIL reason=nonzero-acceptance-failure-count"
+    elif ! grep -Eq 'STAGE_RESULT .*result=PASS([[:space:]]|$)' "$run_dir/test.log" || \
+        ! grep -Eq 'CLEAN_SHUTDOWN=passed([[:space:]]|$)' "$run_dir/test.log"; then
+      guard_result="INCOMPLETE reason=stage-or-shutdown-evidence-missing"
+    fi
+    if [[ -n "$guard_result" ]]; then
+      status=1
+      printf 'ACCEPTANCE_RESULT_GUARD=%s\n' "$guard_result" >> "$run_dir/test.log"
+      printf 'Acceptance result guard rejected process-level PASS: %s\n' "$guard_result" >&2
+    fi
+  fi
   {
     printf 'Run finished UTC: %s\n' "$(date -u --iso-8601=seconds)"
     printf 'Run exit status: %s\n' "$status"
@@ -124,7 +147,7 @@ finish_graphics_run() {
     cp -- "$SEYRIX_QEMU_LOCK_OWNER_FILE" "$run_dir/qemu-lock-owner.txt"
   fi
   if [[ -f "$run_dir/test.log" ]]; then
-    grep -E '^STAGE_BEGIN |^STAGE_RESULT ' "$run_dir/test.log" \
+    grep -aoE 'STAGE_(BEGIN|RESULT) name=\{[^}]*\}[^[:cntrl:]]*' "$run_dir/test.log" \
       > "$run_dir/stage-results.log" || true
   else
     : > "$run_dir/stage-results.log"
@@ -162,7 +185,7 @@ finish_graphics_run() {
   if (( status != 0 )); then
     local run_result="FAIL"
     if [[ ! -f "$run_dir/test.log" ]] || \
-        grep -Eq 'STAGE_RESULT .*result=INCOMPLETE|Timed out|QEMU exited before|Could not connect to QMP' \
+        grep -Eq 'ACCEPTANCE_RESULT_GUARD=INCOMPLETE|STAGE_RESULT .*result=INCOMPLETE|Timed out|QEMU exited before|Could not connect to QMP' \
           "$run_dir/test.log"; then
       run_result="INCOMPLETE"
     fi
@@ -285,4 +308,4 @@ fi
 
 grep -E 'BOOT_TO_LOGIN_MS=|GRAPHICAL_BOOT_MS=|STAGE_BEGIN|STAGE_RESULT|KEYBOARD_INPUT=|POINTER_INPUT=|OUTPUT_CONFIGURATION=|LOGIND_|PHASE2C_|PHASE2D2_|FOCUSED_INPUT_ACCEPTANCE=|PANEL_PIXEL_ASSERTION=|WORKSPACE_|WINDOW_|COMPOSITOR_EXIT=|SESSION_EXIT=|CLEAN_SHUTDOWN=' \
   "$run_dir/test.log"
-printf 'QEMU %s graphics test passed. Evidence: %s\n' "$workflow" "$run_dir"
+printf 'QEMU %s graphics test finished. Evidence: %s\n' "$workflow" "$run_dir"
