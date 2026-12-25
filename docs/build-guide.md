@@ -69,6 +69,24 @@ been established.
 
 ## Build the Phase 2D.2 native shell image
 
+For local compositor, shell, and protocol-probe development, use the root
+`dev.py` entry point. It validates the Meson toolchain and pkg-config
+dependencies, then uses Meson to compile and test each component. Build output
+is kept under ignored `.dev/`:
+
+```sh
+python3 dev.py check
+python3 dev.py build
+python3 dev.py test
+python3 dev.py run
+python3 dev.py clean
+```
+
+Running `python3 dev.py` performs check, build, test, and shell launch in that
+order. Launch commands require an intended Wayland session. The ISO workflows
+below remain separate because they prepare Archiso images and retain build
+evidence.
+
 The Phase 2D.2 profile builds the compositor against wlroots 0.20, then builds
 the Wayland shell client and installs its read-only `Manual.txt` resource. The
 Arch build host needs `mkarchiso`, `meson`, `ninja`, `pkgconf`, `wayland-scanner`,

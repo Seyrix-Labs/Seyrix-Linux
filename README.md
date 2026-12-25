@@ -32,21 +32,15 @@ Experimental native applications and services remain on the Settings and stabili
 
 ## Build and test
 
-Use an Arch Linux development environment with a C compiler, Meson, Ninja, pkg-config, Wayland scanner, wlroots 0.20, Wayland and wlr protocol data, xkbcommon, and the shell's GLib/GIO, Cairo, Pango, and GDK-Pixbuf development libraries. From the repository root, build into fresh directories using an ordinary account.
+Use an Arch Linux development environment with a C compiler, Meson, Ninja, pkg-config, Wayland scanner, wlroots 0.20, Wayland and wlr protocol data, xkbcommon, and the shell's GLib/GIO, Cairo, Pango, and GDK-Pixbuf development libraries. The root `dev.py` entry point validates dependencies and reuses Meson's build and test commands. Its build output stays under the ignored `.dev/` directory.
 
 ```sh
-(
-  set -e
-  build_root="$(mktemp -d)"
-  for component in compositor shell protocol-probe; do
-    meson setup "$build_root/$component" "desktop/$component" --wrap-mode=nofallback
-    meson compile -C "$build_root/$component"
-    meson test -C "$build_root/$component" --print-errorlogs
-  done
-)
+python3 dev.py check
+python3 dev.py build
+python3 dev.py test
 ```
 
-The protocol probe participates in integration checks and defines no standalone Meson tests. The compositor and shell suites cover geometry, window policy, IPC, shell state and configuration, the application catalog, UI rendering, and session lock lifecycle.
+Running `python3 dev.py` performs those checks and launches the shell. Run it in the intended Wayland development session. The protocol probe participates in integration checks and defines no standalone Meson tests. The compositor and shell suites cover geometry, window policy, IPC, shell state and configuration, the application catalog, UI rendering, and session lock lifecycle. `python3 dev.py clean` removes only `.dev/` build output.
 
 Use a disposable, privileged Arch builder for a development ISO.
 

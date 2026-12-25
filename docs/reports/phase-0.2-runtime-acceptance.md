@@ -135,7 +135,7 @@ was recorded. Shortcut keys and keys sent to the console need not reach a
 Wayland client. The trace also showed two tiled terminals side by side,
 exposing the incorrect second-title pixel location in the harness.
 
-Run `python3 tests/analyze-qemu-input-trace.py <run-directory>` to compare
+Run `python3 dev.py analyze-input-trace <run-directory>` to compare
 the retained `phase-0.2.9-tcg-diagnostic-02` records. The diagnostic itself
 failed the old second-title readiness check and separately reached clean
 shutdown. Its evidence is under `recovery-artifacts/runs/`.
