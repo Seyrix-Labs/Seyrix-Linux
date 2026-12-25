@@ -37,6 +37,7 @@ tmp/
 temp/
 
 # Local development and editor state
+/.dev/
 .env
 .env.*
 !.env.example
