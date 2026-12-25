@@ -110,36 +110,81 @@ if {$logind_recovery_only && (!$logind_recovery_enabled || !$phase2d2 || $logind
 
 proc run_native_panel_workspace_assertion {qmp run_dir output_width output_height} {
 	global acceptance_failures
-		set shell_ready_check {for n in $(seq 1 30); do panel=$(pgrep -u 1000 -x seyrix-shell | head -n 1); if [[ -n "$panel" ]] && grep -q 'Layer shell surface mapped namespace=seyrix-panel' /tmp/seyrix-compositor.log; then break; fi; sleep 1; done; if [[ -n "$panel" ]] && grep -q 'Layer shell surface mapped namespace=seyrix-panel' /tmp/seyrix-compositor.log; then echo PHASE2C_PANEL=passed; else echo PHASE2C_PANEL=failed; printf 'PANEL_START_DIAGNOSTICS pid=%s map_count=%s\n' "${panel:-missing}" "$(grep -c 'Layer shell surface mapped namespace=seyrix-panel' /tmp/seyrix-compositor.log || true)"; grep -E 'Started isolated Seyrix layer-shell panel|Layer shell surface mapped|seyrix panel' /tmp/seyrix-compositor.log | tail -n 16; fi}
-		run_serial_check $shell_ready_check {PHASE2C_PANEL=passed} {PHASE2C_PANEL=failed} "isolated layer-shell panel startup"
-		qmp_hmp $qmp "screendump $run_dir/seyrix-panel-workspace-before.ppm"
-		set panel_left [expr {($output_width - 214) / 2}]
-		set panel_workspace_three_x [expr {$panel_left + 95}]
-		set panel_workspace_y [expr {$output_height - 29}]
-		qmp_mouse_click_pixel $qmp $panel_workspace_three_x $panel_workspace_y $output_width $output_height
-		set panel_select_check {for n in $(seq 1 15); do grep -q 'Switched to workspace 3' /tmp/seyrix-compositor.log && break; sleep 1; done; panel=$(pgrep -u 1000 -x seyrix-shell | head -n 1); if grep -q 'Switched to workspace 3' /tmp/seyrix-compositor.log && [[ -n "$panel" ]]; then echo PHASE2C_PANEL_WORKSPACE_SELECT=passed; else echo PHASE2C_PANEL_WORKSPACE_SELECT=failed; printf 'PANEL_PROCESS=%s\n' "${panel:-missing}"; grep -E 'Switched to workspace|seyrix-panel|Started isolated Seyrix' /tmp/seyrix-compositor.log | tail -n 12; fi}
-		run_serial_check $panel_select_check {PHASE2C_PANEL_WORKSPACE_SELECT=passed} {PHASE2C_PANEL_WORKSPACE_SELECT=failed} "native panel workspace selection and process retention" 20
-		set panel_before [file normalize [file join $run_dir seyrix-panel-workspace-before.ppm]]
-		set panel_after [file normalize [file join $run_dir seyrix-panel-workspace-after.ppm]]
-		set pixel_helper [file join [file dirname [file normalize [info script]]] qemu-panel-pixel-check.py]
+	global last_serial_check_result
+	set shell_ready_check {for n in $(seq 1 30); do panel=$(pgrep -u 1000 -x seyrix-shell | head -n 1); if [[ -n "$panel" ]] && grep -q 'Layer shell surface mapped namespace=seyrix-panel' /tmp/seyrix-compositor.log; then break; fi; sleep 1; done; if [[ -n "$panel" ]] && grep -q 'Layer shell surface mapped namespace=seyrix-panel' /tmp/seyrix-compositor.log; then echo PHASE2C_PANEL=passed; else echo PHASE2C_PANEL=failed; printf 'PANEL_START_DIAGNOSTICS pid=%s map_count=%s\n' "${panel:-missing}" "$(grep -c 'Layer shell surface mapped namespace=seyrix-panel' /tmp/seyrix-compositor.log || true)"; grep -E 'Started isolated Seyrix layer-shell panel|Layer shell surface mapped|seyrix panel' /tmp/seyrix-compositor.log | tail -n 16; fi}
+	run_serial_check $shell_ready_check {PHASE2C_PANEL=passed} {PHASE2C_PANEL=failed} "isolated layer-shell panel startup"
+	set panel_y [expr {$output_height - 44}]
+	set pixel_helper [file join [file dirname [file normalize [info script]]] qemu-panel-pixel-check.py]
+	set initial_image [file normalize [file join $run_dir seyrix-panel-workspace-initial.ppm]]
+	puts "PANEL_INITIAL_CAPTURE_UTC=[clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}] y=$panel_y expected_workspace=1"
+	qmp_hmp $qmp "screendump $initial_image"
+	if {[catch {set current_centers [exec python3 $pixel_helper --locate $initial_image]} initial_error]} {
+		puts stderr "Initial workspace button locations could not be read: $initial_error"
+		exit 1
+	}
+	regexp {PANEL_BUTTON_CENTERS=([0-9]+,[0-9]+,[0-9]+,[0-9]+)} $current_centers -> current_centers_csv
+	set current_centers [split $current_centers_csv ,]
+	puts "PANEL_INITIAL_BUTTON_CENTERS=$current_centers_csv"
+	if {[catch {set initial_result [exec python3 $pixel_helper $initial_image $initial_image 1 1]} initial_error]} {
+		puts stderr "Initial workspace indicator assertion failed: $initial_error"
+		puts "PANEL_INITIAL_INDICATOR=failed"
+		exit 1
+	}
+	puts "PANEL_INITIAL_INDICATOR=passed"
+	puts $initial_result
+	if {![catch {exec python3 $pixel_helper $initial_image $initial_image 2 2}]} {
+		puts stderr "Incorrect-indicator negative control was not detected."
+		incr acceptance_failures
+		exit 1
+	}
+	puts "PANEL_INCORRECT_INDICATOR_NEGATIVE_CONTROL=passed"
+	set current_workspace 1
+	for {set transition 1} {$transition <= 10} {incr transition} {
+		set next_workspace [expr {$transition == 1 ? 3 : ($current_workspace % 4) + 1}]
+		set before_image $initial_image
+		if {$transition > 1} {
+			set before_image [file normalize [file join $run_dir "panel-transition-[format %02d [expr {$transition - 1}]].ppm"]]
+			qmp_hmp $qmp "screendump $before_image"
+			set current_centers_output [exec python3 $pixel_helper --locate $before_image]
+			regexp {PANEL_BUTTON_CENTERS=([0-9]+,[0-9]+,[0-9]+,[0-9]+)} $current_centers_output -> current_centers_csv
+			set current_centers [split $current_centers_csv ,]
+		}
+		set baseline_command "count=\$(grep -c 'Switched to workspace $next_workspace' /tmp/seyrix-compositor.log || true); echo PANEL_SWITCH_BASELINE=\$count"
+		set baseline_result [run_serial_capture $baseline_command {PANEL_SWITCH_BASELINE=([0-9]+)[\r\n]} {PANEL_SWITCH_BASELINE=unknown} "record workspace $next_workspace notification baseline" 10]
+		if {[lindex $baseline_result 0] ne "pass"} {puts stderr "Could not record workspace notification baseline."; exit 1}
+		set click_x [lindex $current_centers [expr {$next_workspace - 1}]]
+		puts "PANEL_TRANSITION_BEGIN index=$transition from=$current_workspace to=$next_workspace utc=[clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}] x=$click_x y=$panel_y"
+		qmp_mouse_click_pixel $qmp $click_x $panel_y $output_width $output_height
+		set baseline [lindex $baseline_result 1]
+		set state_command "matched=0; for n in \$(seq 1 15); do latest=\$(grep 'Switched to workspace' /tmp/seyrix-compositor.log | tail -n 1 | sed 's/.*Switched to workspace //' | awk '{print \$1}'); count=\$(grep -c 'Switched to workspace $next_workspace' /tmp/seyrix-compositor.log || true); panel=\$(pgrep -u 1000 -x seyrix-shell | head -n 1); if test \"\$latest\" = \"$next_workspace\" && test \"\$count\" -gt $baseline && test -n \"\$panel\"; then matched=1; break; fi; sleep 1; done; if test \"\$matched\" -eq 1; then echo PANEL_WORKSPACE_STATE=passed actual=\$latest; else echo PANEL_WORKSPACE_STATE=failed actual=\${latest:-missing}; fi"
+		run_serial_check $state_command {PANEL_WORKSPACE_STATE=passed} {PANEL_WORKSPACE_STATE=failed} "verify workspace $next_workspace state and notification" 20
+		if {$last_serial_check_result ne "pass"} {exit 1}
+		set after_image [file normalize [file join $run_dir "panel-transition-[format %02d $transition].ppm"]]
 		set pixel_passed 0
 		for {set pixel_attempt 0} {$pixel_attempt < 20 && !$pixel_passed} {incr pixel_attempt} {
-			qmp_hmp $qmp "screendump $panel_after"
-			if {![catch {set pixel_result [exec python3 $pixel_helper $panel_before $panel_after 1 3]} pixel_error]} {
-                puts "PANEL_PIXEL_ATTEMPTS=[expr {$pixel_attempt + 1}]"
-				puts $pixel_result
+			puts "PANEL_PIXEL_CAPTURE_UTC=[clock format [clock seconds] -gmt 1 -format {%Y-%m-%dT%H:%M:%SZ}] transition=$transition attempt=[expr {$pixel_attempt + 1}]"
+			qmp_hmp $qmp "screendump $after_image"
+			if {![catch {set pixel_result [exec python3 $pixel_helper $before_image $after_image $current_workspace $next_workspace]} pixel_error]} {
 				set pixel_passed 1
 			} else {
 				after 250
 			}
 		}
-		if {!$pixel_passed} {
-            puts stderr "PANEL_PIXEL_ATTEMPTS=20"
-			puts stderr "Panel workspace indicator pixel assertion failed after 20 screenshot observations: $pixel_error"
-			puts "PANEL_PIXEL_ASSERTION=failed"
-			exit 1
+		if {!$pixel_passed} {puts stderr "Panel transition $transition pixel assertion failed: $pixel_error"; exit 1}
+		puts "PANEL_TRANSITION=passed index=$transition actual_workspace=$next_workspace"
+		puts $pixel_result
+		set after_centers_output [exec python3 $pixel_helper --locate $after_image]
+		regexp {PANEL_BUTTON_CENTERS=([0-9]+,[0-9]+,[0-9]+,[0-9]+)} $after_centers_output -> current_centers_csv
+		set current_centers [split $current_centers_csv ,]
+		if {$transition == 1} {
+			set wrong_state_result [run_serial_capture {latest=$(grep 'Switched to workspace' /tmp/seyrix-compositor.log | tail -n 1 | sed 's/.*Switched to workspace //' | awk '{print $1}'); echo "PANEL_ACTUAL_WORKSPACE=${latest:-missing}"} {PANEL_ACTUAL_WORKSPACE=([0-9]+)[\r\n]} {PANEL_ACTUAL_WORKSPACE=missing} "read actual workspace for negative control" 10]
+			if {[lindex $wrong_state_result 0] ne "pass" || [lindex $wrong_state_result 1] eq "2"} {puts stderr "Incorrect-state negative control could not distinguish the actual state."; exit 1}
+			puts "PANEL_INCORRECT_STATE_NEGATIVE_CONTROL=passed actual=[lindex $wrong_state_result 1] expected_wrong=2"
 		}
+		set current_workspace $next_workspace
 	}
+	puts "PANEL_TRANSITION_CAMPAIGN=passed count=10"
+}
 
 proc qemu_cmdline {pid} {
 	set path "/proc/$pid/cmdline"
@@ -1151,11 +1196,13 @@ if {$phase2b} {
 		run_serial_check $shell_ready_command {PHASE2D2_SHELL_READY=passed} {PHASE2D2_SHELL_READY=failed} "verify native shell and terminal run as the seyrix user" 20
 		if {$panel_only} {
 			set panel_output_command {size=$(sed -n 's/.* active at \([0-9][0-9]*\)x\([0-9][0-9]*\).*/\1x\2/p' /tmp/seyrix-compositor.log | head -n 1); if [[ -n "$size" ]]; then echo "PANEL_OUTPUT_SIZE=$size"; else echo PANEL_OUTPUT_SIZE=unknown; fi}
-			set panel_size [run_serial_capture $panel_output_command {PANEL_OUTPUT_SIZE=([0-9]+)x([0-9]+)[\r\n]} {PANEL_OUTPUT_SIZE=unknown} "read output dimensions for native panel validation" 10]
-			if {![regexp {([0-9]+)x([0-9]+)} $panel_size -> output_width output_height]} {
+			set panel_size_result [run_serial_capture $panel_output_command {PANEL_OUTPUT_SIZE=([0-9]+)x([0-9]+)[\r\n]} {PANEL_OUTPUT_SIZE=unknown} "read output dimensions for native panel validation" 10]
+			if {[lindex $panel_size_result 0] ne "pass" || ![string is integer -strict [lindex $panel_size_result 1]] || ![string is integer -strict [lindex $panel_size_result 2]]} {
 				puts stderr "Panel-only validation could not read output dimensions."
 				exit 1
 			}
+			set output_width [lindex $panel_size_result 1]
+			set output_height [lindex $panel_size_result 2]
 			run_native_panel_workspace_assertion $qmp $run_dir $output_width $output_height
 			set panel_shutdown_command {printf 'SEYRIX_PANEL_ONLY_END\n'; systemctl poweroff}
 			send -- "$panel_shutdown_command\r"
