@@ -371,3 +371,37 @@ The KVM failure transcript also showed stage markers concatenated with serial ou
 The KVM failure was `committed geometry and constraints for xdg resize bottom-right normal`. The compositor recorded a resize from 440×320 to 500×380 and a committed 500×380 surface at `(420,201)`. The helper then emitted `RESIZE_ANCHOR_ASSERTION_FAILED` with an incomplete initial/expected anchor value. The failure stage and supporting compositor evidence are preserved in the test log. No resize assertion was weakened.
 
 The TCG run reported serial login at 100,011 ms and graphical readiness at 162,223 ms before the first failed identity check. Both failed run directories, launcher logs, host snapshots, process states, stage reconciliation and the failure summary are under `/var/tmp/seyrix-phase-0.2.12-acceptance-20261225T020130Z/`. Screenshot manifests for both runs passed verification. No production source or ISO content changed. Phase 0.2.12 acceptance remains open because the TCG run failed, the independent second TCG run was not run, and the KVM regression contained one failed mandatory stage.
+
+### Phase 0.2.13 systemic harness reliability — INCOMPLETE, stopped at owner request
+
+Baseline `0a75c61a50566c6be69e019eca3920c303c03b31`, branch `codex/phase-0.2.13-harness-reliability`. Work stopped during the second cold boot of the latest TCG identity gate. No further validation was started. The existing ISO was used read-only, with recorded SHA-256 `bf36ab042d77ec185267d067091f32b6c745108b131b5eaa6494188743802d08`. Production code and the ISO were not changed.
+
+#### Evidence audit and confirmed causes
+
+The Phase 0.2.12 TCG capture `diagnostic-first-terminal.png` shows the first terminal in `/tmp/seyrix-first` and the subsequent `pwd` redirection with repeated letters and hyphens in the filename. The expected identity file was absent. QMP acceptance, evdev events and Wayland events did not establish the shell's actual input buffer or command execution. A mapped window and a PTY did not establish that Bash was at its prompt. The delayed keyboard-enter counter could also lag the compositor log. The earlier Phase 0.2.9 diagnostic matched 634 evdev and libinput transitions and 323 Wayland client key events, with balanced modifiers and no HID queue-full events. That evidence covered the diagnostic run and did not prove correct text in the failing shell.
+
+The Phase 0.2.12 KVM bottom-right probe reported 440×320 to 500×380. The 1280×800 output gave a start pixel of (480,313), end (540,373), and QMP coordinates (12297,12836) to (13834,15296). The committed scene position was (420,201). The grab-start log was interrupted after `x=4` by client Wayland debug output; the old field reader interpreted the partial value and could not obtain y. The retained probe trace shows configure, acknowledgment and buffer commit for the resizing 500×380 state, followed by the final non-resizing configure and commit. The compositor recorded the geometry commit before grab-end. The incomplete grab-start record cannot establish a historical anchor violation. The old failure did not establish screenshot freshness or a visual anchor violation.
+
+The shared validation changes wait for a guest prompt, check the exact Readline buffer before Return, and verify the executed working directory. They use compositor-side Wayland logging and direct keyboard-enter counts, wait for dock workspace restoration and selection, and sample paired pixels from one screenshot. Wayland acknowledgments now establish server dispatch; Readline and the working-directory result establish application receipt and execution. Resize evidence requires complete geometry records, correlates the frame-start record to the same PID and surface, checks the original exact anchor and size constraints, and captures a new screenshot after the committed-geometry check. Screenshots are not used to infer an earlier frame. A standalone fixture covers split records and an incorrect anchor.
+
+#### Remaining hypotheses and limits
+
+The full TCG attempt `full-tcg-01` failed when Readline reported `pwd` for an expected `pwd > /tmp/s` despite matching upstream acknowledgments. The verification chord previously waited between key transitions. Its transitions are now queued together before waiting for acknowledgments, as are individual text strokes. The precise cause of the truncated buffer remains unproven. One subsequent focused TCG boot passed with the change. No production defect has been confirmed, and no production modification is authorized by this checkpoint.
+
+The older KVM focused results predate the final chord change. The latest TCG focused gate has only one completed boot. The failed full TCG run predates the chord change and cannot count toward full acceptance. No second full TCG run or final-code full KVM regression was run.
+
+#### Results at the stop
+
+| Evidence directory under `.cache/phase-0.2.13/` | Result |
+|---|---|
+| `resize-05`, `resize-06` | PASS on the then-current code. Each boot recorded 161 passing stages, 10 consecutive bottom-right sequences, 19 incorrect-anchor controls and clean guest shutdown. |
+| `identity-05`, `identity-06` | PASS before the final chord change. Each boot recorded 202 passing stages, 5 consecutive sequences, an incorrect-identity control and clean guest shutdown. |
+| `full-tcg-01` | FAIL before the final chord change. 96 PASS and 1 FAIL, at Readline buffer verification. Owned QEMU exited; guest clean shutdown was not established. |
+| `identity-07` | PASS with the final chord change. Five consecutive sequences, incorrect-identity control and clean guest shutdown. |
+| `identity-08` | INCOMPLETE by owner request during guest boot, before any acceptance stage. A QMP powerdown connection timed out while the harness held the monitor. The owned QEMU process then exited on SIGTERM. Guest clean shutdown was not established. The campaign loop and guard exited. |
+
+The local logs, screenshots, metadata and process-state records remain in the ignored evidence directory. Earlier diagnostic attempts are retained there as well. Only the campaign's processes were stopped. The shared lock file remains as a normal lock file; no active campaign process was found. Orbit's thermal guard wrapped the serial runs, with no concurrent campaign boots.
+
+#### Remaining blockers and resumption
+
+Await explicit owner authorization. Then rerun the second TCG identity cold boot on the unchanged checkpoint, and require five consecutive sequences, the incorrect-identity control and clean shutdown. Revalidate two KVM resize cold boots on the final code, including ten consecutive sequences per boot, incorrect-anchor controls and clean shutdown. Only after both focused gates pass, run full TCG acceptance and the full KVM regression. Preserve every result and investigate any new failure before retrying. No ISO rebuild or production change is authorized.

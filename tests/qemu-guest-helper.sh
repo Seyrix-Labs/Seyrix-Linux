@@ -431,7 +431,32 @@ kill_current_mapped_terminal() {
 
 map_for_identity() {
   local pid="$1" surface="$2"
-  grep -F "GEOMETRY_EVIDENCE event=map pid=$pid surface=$surface " "$geometry_log" | tail -n 1
+  geometry_event map "$pid" "$surface"
+}
+
+geometry_event() {
+  local event="$1" pid="$2" surface="$3"
+  # The compositor log also carries client debug output. Accept only complete records.
+  grep -oE "GEOMETRY_EVIDENCE event=$event pid=$pid surface=$surface x=-?[0-9]+ y=-?[0-9]+ width=[0-9]+ height=[0-9]+([[:space:]]|$)" \
+    "$geometry_log" | tail -n 1
+}
+
+resize_grab_start() {
+  local pid="$1" surface="$2" record frame
+  record="$(geometry_event grab-start "$pid" "$surface" || true)"
+  if [[ -n "$record" ]]; then
+    printf '%s\n' "$record"
+    return
+  fi
+  grep -Fq "GEOMETRY_EVIDENCE event=grab-start pid=$pid surface=$surface " "$geometry_log" || return 1
+  frame="$(grep -oE "RESIZE_FRAME_START pid=$pid surface=$surface edges=[0-9]+ scene=-?[0-9]+,-?[0-9]+ geometry=-?[0-9]+,-?[0-9]+,[0-9]+x[0-9]+ titlebar=[0-9]+" "$geometry_log" | tail -n 1 || true)"
+  [[ "$frame" =~ scene=(-?[0-9]+),(-?[0-9]+)\ geometry=-?[0-9]+,-?[0-9]+,([0-9]+)x([0-9]+) ]] || return 1
+  printf 'GEOMETRY_EVIDENCE event=grab-start pid=%s surface=%s x=%s y=%s width=%s height=%s\n' \
+    "$pid" "$surface" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}"
+}
+
+resize_anchor_matches() {
+  [[ "$1" == "$3" && "$2" == "$4" ]]
 }
 
 resize_cleanup() {
@@ -584,6 +609,8 @@ resize_start() {
   else
     fail "invalid-resize-direction-$edge-$direction"
   fi
+  printf 'RESIZE_POINTER_BASIS edge=%s output=%sx%s scene=%s,%s start_pixel=%s,%s end_pixel=%s,%s\n' \
+    "$edge" "$output_width" "$output_height" "$x" "$y" "$client_x" "$client_y" "$drag_x" "$drag_y"
   printf 'RESIZE_TARGET_READY edge=%s pid=%s surface=%s scene=%s,%s size=%sx%s qmp_start=%s,%s qmp_end=%s,%s\n' \
     "$edge" "$pid" "$surface" "$x" "$y" "$width" "$height" \
     "$(qmp_coordinate "$client_x" "$output_width")" "$(qmp_coordinate "$client_y" "$output_height")" \
@@ -637,10 +664,8 @@ resize_check() {
   changed="$(field "$geometry" changed || true)"
   local map_line grab_start_line grab_end_line commit_line actual_width actual_height actual_x actual_y
   map_line="$(map_for_identity "$pid" "$surface" || true)"
-  grab_start_line="$(grep -F "GEOMETRY_EVIDENCE event=grab-start pid=$pid surface=$surface " \
-    "$geometry_log" | tail -n 1 || true)"
-  grab_end_line="$(grep -F "GEOMETRY_EVIDENCE event=grab-end pid=$pid surface=$surface " \
-    "$geometry_log" | tail -n 1 || true)"
+  grab_start_line="$(resize_grab_start "$pid" "$surface" || true)"
+  grab_end_line="$(geometry_event grab-end "$pid" "$surface" || true)"
   [[ "$before" =~ ^([0-9]+)x([0-9]+)$ ]] || before=""
   if [[ -n "$before" ]]; then
     before_width="${BASH_REMATCH[1]}"
@@ -652,8 +677,7 @@ resize_check() {
     after_height="${BASH_REMATCH[2]}"
   fi
   for _ in $(seq 1 50); do
-    commit_line="$(grep -F "GEOMETRY_EVIDENCE event=commit pid=$pid surface=$surface " \
-      "$geometry_log" | tail -n 1 || true)"
+    commit_line="$(geometry_event commit "$pid" "$surface" || true)"
     actual_width="$(field "$commit_line" width || true)"
     actual_height="$(field "$commit_line" height || true)"
     if [[ "$actual_width" == "$after_width" &&
@@ -702,7 +726,7 @@ resize_check() {
         expected_y=$((initial_y - after_height + before_height))
         ;;
     esac
-    [[ "$actual_x" == "$expected_x" && "$actual_y" == "$expected_y" ]] || anchor_match=0
+    resize_anchor_matches "$actual_x" "$actual_y" "$expected_x" "$expected_y" || anchor_match=0
   fi
   local constraint_match=1
   if [[ -n "$min_size" && "$edge" == bottom-right ]]; then
@@ -726,6 +750,10 @@ resize_check() {
         "$constraint_match" -eq 1 && "$anchor_match" -eq 1 &&
         -n "$map_line" && -n "$grab_start_line" && -n "$grab_end_line" &&
         -n "$commit_line" ]]; then
+    if resize_anchor_matches "$actual_x" "$actual_y" "$((expected_x + 1))" "$expected_y"; then
+      fail "resize-anchor-negative-control-accepted"
+    fi
+    printf 'RESIZE_ANCHOR_NEGATIVE_CONTROL=passed edge=%s\n' "$edge"
     printf 'RESIZE_ASSERTION=passed edge=%s before=%s after=%s scene=%s,%s\n' \
       "$edge" "$before" "$after" "$actual_x" "$actual_y"
     return 0
