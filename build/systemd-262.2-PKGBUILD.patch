@@ -1,0 +1,11 @@
+--- a/PKGBUILD
++++ b/PKGBUILD
+@@ -22 +22 @@
+-pkgrel=1
++pkgrel=2
+@@ -43,0 +44 @@
++        'systemd-logind-vt-reopen.patch'
+@@ -65,0 +67 @@
++            'eda14d3e158f2233e0d21932cc81724f7af5e8f15c47795f55afacf2514ba5f44abc36c3a6c8f07d9330d536dfac1709524e46b6e9bc17356bdb22754ccd8228'
+@@ -127,0 +130 @@
++  patch -Np1 -i ../systemd-logind-vt-reopen.patch

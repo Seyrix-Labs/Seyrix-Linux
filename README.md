@@ -1,262 +1,67 @@
-Seyrix-Linux
+# Seyrix-Linux
 
+Seyrix-Linux is an x86-64 operating system in development. Its Arch Linux foundation uses the upstream Linux kernel through Arch's `linux` package, systemd, pacman, and Archiso. A native C17 compositor built on wlroots serves a Wayland-first desktop with a single configurable shell. Development prioritizes stability, security, maintainability, and measurable performance.
 
-Seyrix is an independently developed, Arch Linux-based operating system focused on performance, customization, reliability, and a modern desktop experience.
+## Development status
 
+The latest defensible accepted development baseline is Phase 0.2.6 (`95718eb`). It includes the Phase 2D.2 desktop, two consecutive full KVM runs with 134/134 stages passing in Phase 0.2.5, and the Phase 0.2.6 D-Bus verification (2/2 focused tests passed; 25 upstream tests were environment-gated skips). Phase 0.2.7 and later full-runtime acceptance is incomplete and is not included. The Phase 2D.2 graphical QEMU report applies to the image tested at that time. [Phase 2D.2 final integration](docs/phase2d2-final-integration-report.md) · [Phase 0.2 acceptance record](docs/reports/phase-0.2-runtime-acceptance.md)
 
-The project combines the Linux kernel and established open-source infrastructure with a custom-built graphical environment and native system components.
+| Area | Status |
+| --- | --- |
+| Window management | Floating, Automatic Tiling, and Hybrid modes. Hybrid is the default. The compositor maintains four workspaces and manages focus, input, outputs, and window state. |
+| Desktop shell | Configurable dock or taskbar, searchable XDG application launcher, most-recently-used window switcher, workspace controls, and wallpaper. Settings are read at startup from `${XDG_CONFIG_HOME:-$HOME/.config}/seyrix/shell.conf`. |
+| Settings and session supervisor | Experimental Phase 2D.3 work lives on separate development and recovery branches. Phase 2D.3B.5 acceptance remains **INCOMPLETE**, and Settings recovery has a recorded regression. |
+| Windows compatibility | The proposed Seyrix Windows Subsystem (SWS) is a future research investigation. |
 
+The development ISO uses a transient live root. Persistent installation, production authentication, an update and release process, Secure Boot policy, dock auto-hide, and a supported-hardware matrix remain open. Physical GPU acceleration is unverified. The Phase 2C.2 EGL lifecycle finding is unresolved, and separate stabilization work retains open ThreadSanitizer findings. The project-wide license is undecided. The copied Archiso profile and redistributed packages retain their upstream licensing. [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [EGL lifecycle findings](docs/phase2c2-report.md)
 
-Seyrix aims to give users greater control over how their operating system looks, behaves, and manages applications.
+## Repository structure
 
+| Path | Contents |
+| --- | --- |
+| [`config/archiso/`](config/archiso/) | Archiso profile, boot configuration, package lists, and base system files |
+| [`config/compositor-overlay/`](config/compositor-overlay/) and [`config/graphics-overlay/`](config/graphics-overlay/) | Native Seyrix session and historical Weston reference session |
+| [`build/`](build/) | Native desktop and historical ISO build entry points |
+| [`desktop/compositor/`](desktop/compositor/) | Native C17 Wayland compositor |
+| [`desktop/shell/`](desktop/shell/) | Native C17 shell client, app catalog, and desktop controls |
+| [`desktop/common/`](desktop/common/) and [`desktop/protocol-probe/`](desktop/protocol-probe/) | Shared shell IPC definitions and Wayland test client |
+| [`tests/`](tests/) | Component, session, protocol, and QEMU regression checks |
+| [`docs/`](docs/), [`docs/reports/`](docs/reports/), and [`docs/evidence/`](docs/evidence/) | Architecture, planning, engineering reports, and historical evidence |
 
-Vision
+Experimental native applications and services remain on the Settings and stabilization branches listed in the consolidation report.
 
+## Build and test
 
-Our goal is to create a complete, polished operating system that feels cohesive, responsive, and customizable without sacrificing stability.
+Use an Arch Linux development environment with a C compiler, Meson, Ninja, pkg-config, Wayland scanner, wlroots 0.20, Wayland and wlr protocol data, xkbcommon, and the shell's GLib/GIO, Cairo, Pango, and GDK-Pixbuf development libraries. From the repository root, use `dev.py`; its build output stays under ignored `.dev/`.
 
+```sh
+(
+python3 dev.py check
+python3 dev.py build
+python3 dev.py test
+```
 
-Seyrix is designed around several core principles:
+`python3 dev.py` performs those steps and launches the shell; run it in an intended Wayland session. `python3 dev.py run` launches the shell, and `python3 dev.py clean` removes only `.dev/`. The protocol probe participates in integration checks and defines no standalone Meson tests. The compositor and shell suites cover geometry, window policy, IPC, shell state and configuration, the application catalog, UI rendering, and session lock lifecycle.
 
+Use a disposable, privileged Arch builder for a development ISO.
 
+```sh
+bash build/build-phase2d2-iso.sh
+```
 
+Use a fresh output directory for each run. Set `SEYRIX_BUILD_ROOT`, `SEYRIX_QEMU_TEST_DIR`, and `SEYRIX_QEMU_GRAPHICS_DIR` to unused paths to retain the build, boot, and graphical evidence. The UEFI and graphical QEMU harnesses take the generated ISO as an argument.
 
-Performance: Native components, efficient resource usage, and minimal unnecessary background services.
+```sh
+bash tests/qemu-uefi.sh /path/to/seyrix.iso
+SEYRIX_QEMU_WORKFLOW=phase2d2 bash tests/qemu-graphics.sh /path/to/seyrix.iso
+```
 
+The full headless integration harness installs a temporary shell symlink under `/usr/bin` and requires root. Run it only in an authorized, disposable Arch environment. [Build guide](docs/build-guide.md) · [Compositor development](docs/compositor-development.md) · [Wayland testing](docs/wayland-testing.md) · [Historical graphical acceptance](docs/phase2d2-local-stage2-report.md)
 
-Customization: Flexible desktop layouts, appearance settings, and configurable workflows.
+## Constitutions
 
+[ENGINEERING.md](ENGINEERING.md) defines system-wide engineering principles and release targets. [DESIGN.md](DESIGN.md) records the Seyrix Cosmic Design Language.
 
-Reliability: Careful testing, predictable behavior, and stable system foundations.
+## Development workflow
 
-
-Simplicity: A clean installation with essential applications rather than unnecessary bundled software.
-
-
-Freedom: User control over applications, system configuration, and desktop behavior.
-
-
-
-
-Desktop Environment
-
-
-Seyrix is developing its own native graphical desktop environment using C17, Wayland, and wlroots.
-
-
-Rather than maintaining separate desktop environments, Seyrix provides one unified shell with configurable behavior.
-
-
-Window Management
-
-
-The compositor supports three window-management modes:
-
-
-
-
-Floating: Traditional freely positioned and resizable windows.
-
-
-Automatic Tiling: Windows are arranged automatically using a split-tree layout.
-
-
-Hybrid: Combines tiled and floating windows within the same desktop.
-
-
-
-
-Additional functionality includes multiple workspaces, keyboard-driven window management, fullscreen windows, decorations, and application focus controls.
-
-
-Native Desktop Shell
-
-
-The desktop shell includes:
-
-
-
-
-Configurable dock and taskbar layouts.
-
-
-Application launcher with desktop-entry integration.
-
-
-Window switcher with recent-window ordering.
-
-
-Workspace navigation.
-
-
-Desktop background and wallpaper support.
-
-
-Desktop items and a built-in manual viewer.
-
-
-Integration with the compositor through a private IPC protocol.
-
-
-
-
-The desktop shell is developed as a native, unprivileged Wayland client.
-
-
-Architecture
-
-
-Seyrix is built on established Linux technologies while developing its own desktop experience.
-
-
-
-
-Component
-Technology
-
-
-
-
-Operating system base
-Arch Linux
-
-
-Kernel
-Linux
-
-
-Primary language
-C17
-
-
-Display protocol
-Wayland
-
-
-Compositor framework
-wlroots 0.20
-
-
-Build system
-Meson / Ninja
-
-
-System initialization
-systemd
-
-
-Boot environment
-UEFI
-
-
-Distribution image
-Archiso
-
-
-
-
-The project emphasizes modularity, clear component boundaries, and independently testable subsystems.
-
-
-Development Status
-
-
-Seyrix is under active development.
-
-
-Completed milestones
-
-
-
-
-Phase 1: Bootable Arch Linux-based system image and foundational services.
-
-
-Phase 2A: Reference Wayland desktop and recovery fallback.
-
-
-Phase 2B: Native C17 Wayland compositor.
-
-
-Phase 2C: Desktop foundations, workspaces, decorations, and compositor stabilization.
-
-
-Phase 2D.1: Hybrid window management.
-
-
-Phase 2D.2: Native desktop shell and graphical QEMU acceptance.
-
-
-
-
-Phase 2D.2 has passed its reported graphical QEMU acceptance campaign, including desktop interaction, application launching, window switching, crash recovery, and repeated boot testing.
-
-
-Development is ongoing. The project is not yet a production-ready daily-use operating system. Hardware compatibility, system applications, installation workflows, and further stability work remain.
-
-
-Upcoming development
-
-
-
-
-Native System Settings.
-
-
-Integrated terminal and system-management commands.
-
-
-Desktop integration and configuration.
-
-
-Improved application compatibility.
-
-
-Installer and update infrastructure.
-
-
-Additional hardware and performance testing.
-
-
-
-
-Testing and Reliability
-
-
-Seyrix development uses automated builds, unit tests, sanitizer instrumentation, and virtual-machine testing.
-
-
-The project currently uses QEMU with OVMF firmware to validate UEFI boot, graphical startup, input handling, window management, and session lifecycle behavior.
-
-
-Known upstream dependency findings and incomplete features are documented rather than hidden.
-
-
-Project Philosophy
-
-
-Seyrix is built with a simple objective:
-
-
-Create an operating system that gives users control without making them compromise on performance, stability, or design.
-
-
-The project is developed incrementally, with each major subsystem tested before building more complex functionality on top of it.
-
-
-Documentation
-
-
-Engineering reports, architecture information, testing evidence, and development plans are maintained in the docs/ directory.
-
-
-Contributing
-
-
-Seyrix is an independent project under active development. Contribution guidelines and licensing details will be expanded as the project matures.
-
-
-
-Seyrix — Built for control. Designed for freedom.
-
-
+Start every phase from the latest `main` in a phase-specific branch. Run and record that phase's mandatory acceptance checks before opening a pull request. Preserve unresolved findings in their engineering reports; incomplete phases cannot be integrated. [Agent instructions](AGENTS.md) · [Phase 0.0 assessment](docs/reports/phase-0.0-linux-foundation-assessment.md) · [Phase 0.1 handoff](docs/reports/phase-0.1-repository-consolidation.md)
